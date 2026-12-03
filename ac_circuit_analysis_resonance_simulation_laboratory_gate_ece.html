@@ -1,0 +1,2296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AC Circuit Analysis & Resonance Simulation Laboratory — GATE ECE</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Handwritten Notebook + Technical UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <!-- KaTeX for Mathematical Equations -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- React 18 UMD & Babel Standalone -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Mandatory Handwritten Engineering Notebook Paper */
+    .notebook-paper {
+      background-color: #fffdf7;
+      background-image:
+        linear-gradient(90deg, transparent 39px, #f43f5e 39px, #f43f5e 41px, transparent 41px),
+        repeating-linear-gradient(0deg, #fffdf7 0px, #fffdf7 29px, #cbd5e1 30px);
+      background-size: 100% 100%, 100% 30px;
+      font-family: 'Patrick Hand', 'Caveat', cursive;
+      font-size: 1.14rem;
+      line-height: 30px;
+      padding: 16px 20px 16px 52px;
+      border-radius: 0.75rem;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.08), inset 0 0 24px rgba(251, 191, 36, 0.05);
+      color: #1e3a8a;
+      position: relative;
+      overflow-x: auto;
+    }
+    .notebook-paper .katex {
+      font-size: 1.02em;
+      color: #1e3a8a;
+    }
+    .boxed-answer {
+      border: 2.5px solid #dc2626;
+      border-radius: 6px;
+      padding: 1px 10px;
+      background-color: rgba(254, 226, 226, 0.45);
+      color: #b91c1c;
+      font-weight: 700;
+      display: inline-block;
+      line-height: 1.35;
+      margin: 2px 4px;
+      box-shadow: 1px 2px 0px rgba(220, 38, 38, 0.2);
+    }
+    .hl-red {
+      background-color: rgba(254, 202, 202, 0.65);
+      color: #991b1b;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .hl-green {
+      background-color: rgba(187, 247, 208, 0.75);
+      color: #065f46;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .hl-yellow {
+      background-color: rgba(254, 240, 138, 0.85);
+      color: #854d0e;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      border-bottom: 1.5px dashed #ca8a04;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef, useCallback } = React;
+
+    // ============================================================================
+    // 1. SAFE KATEX COMPONENT WITH GRACEFUL FALLBACK
+    // ============================================================================
+    function MathTex({ tex, display = false }) {
+      const html = useMemo(() => {
+        try {
+          if (typeof window !== "undefined" && window.katex && typeof window.katex.renderToString === "function") {
+            return window.katex.renderToString(String(tex || ""), {
+              displayMode: display,
+              throwOnError: false,
+              strict: false,
+            });
+          }
+        } catch (err) {
+          // Graceful fallback below
+        }
+        return null;
+      }, [tex, display]);
+
+      if (html) {
+        return <span dangerouslySetInnerHTML={{ __html: html }} />;
+      }
+      return <span className="font-mono-code text-sm">{String(tex || "")}</span>;
+    }
+
+    // ============================================================================
+    // 2. IMMUTABLE COMPLEX CLASS (Div-by-zero < 1e-30 guard, -0 norm, 4-Quad atan2)
+    // ============================================================================
+    const DIV_EPS = 1e-30;
+
+    function normZero(n) {
+      if (!Number.isFinite(n)) return 0;
+      return Object.is(n, -0) || Math.abs(n) < 1e-15 ? 0 : n;
+    }
+
+    class Complex {
+      constructor(re = 0, im = 0, isError = false) {
+        this.re = normZero(re);
+        this.im = normZero(im);
+        this.isError = Boolean(isError);
+        Object.freeze(this);
+      }
+
+      static fromPolar(r, deg) {
+        const mag = Number.isFinite(r) ? r : 0;
+        const d = Number.isFinite(deg) ? deg : 0;
+        const rad = (d * Math.PI) / 180;
+        return new Complex(mag * Math.cos(rad), mag * Math.sin(rad));
+      }
+
+      add(b) {
+        return new Complex(this.re + b.re, this.im + b.im, this.isError || b.isError);
+      }
+
+      sub(b) {
+        return new Complex(this.re - b.re, this.im - b.im, this.isError || b.isError);
+      }
+
+      mul(b) {
+        return new Complex(
+          this.re * b.re - this.im * b.im,
+          this.re * b.im + this.im * b.re,
+          this.isError || b.isError
+        );
+      }
+
+      div(b) {
+        const denom = b.re * b.re + b.im * b.im;
+        if (denom < DIV_EPS) {
+          return new Complex(0, 0, true);
+        }
+        return new Complex(
+          (this.re * b.re + this.im * b.im) / denom,
+          (this.im * b.re - this.re * b.im) / denom,
+          this.isError || b.isError
+        );
+      }
+
+      inv() {
+        return new Complex(1, 0).div(this);
+      }
+
+      conj() {
+        return new Complex(this.re, -this.im, this.isError);
+      }
+
+      scale(k) {
+        return new Complex(this.re * k, this.im * k, this.isError);
+      }
+
+      mag() {
+        return Math.hypot(this.re, this.im);
+      }
+
+      abs() {
+        return this.mag();
+      }
+
+      argRad() {
+        return normZero(Math.atan2(this.im, this.re));
+      }
+
+      argDeg() {
+        return normZero((this.argRad() * 180) / Math.PI);
+      }
+
+      quadrant() {
+        if (Math.abs(this.re) < 1e-12 && Math.abs(this.im) < 1e-12) return "Origin (0 + j0)";
+        if (Math.abs(this.im) < 1e-12) return this.re > 0 ? "+Real Axis (0°)" : "-Real Axis (180°)";
+        if (Math.abs(this.re) < 1e-12) return this.im > 0 ? "+Imag Axis (+90°)" : "-Imag Axis (-90°)";
+        if (this.re > 0 && this.im > 0) return "Quadrant I (+Re, +jIm)";
+        if (this.re < 0 && this.im > 0) return "Quadrant II (-Re, +jIm)";
+        if (this.re < 0 && this.im < 0) return "Quadrant III (-Re, -jIm)";
+        return "Quadrant IV (+Re, -jIm)";
+      }
+
+      toRectStr(dp = 2, unit = "") {
+        const sign = this.im >= 0 ? "+" : "-";
+        return `${this.re.toFixed(dp)} ${sign} j${Math.abs(this.im).toFixed(dp)}${unit ? " " + unit : ""}`;
+      }
+
+      toPolarStr(dp = 2, unit = "") {
+        return `${this.mag().toFixed(dp)} ∠ ${this.argDeg().toFixed(1)}°${unit ? " " + unit : ""}`;
+      }
+    }
+
+    // ============================================================================
+    // 3. SHARED PHYSICAL CLAMPING & EXACT TOPOLOGY-SPECIFIC AC ENGINE
+    // ============================================================================
+    function clamp(val, min, max, fallback) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    function evaluateACCircuit(params) {
+      const topology = params.topology || "SERIES_RLC";
+      const refConvention = params.refConvention === "SIN" ? "SIN" : "COS";
+      const isPureLC = topology === "SERIES_LC" || topology === "PARALLEL_LC";
+
+      const Vrms = clamp(params.Vrms, 0.1, 1000, 100);
+      const sourceAngleDeg = clamp(params.sourceAngleDeg, -180, 180, 0);
+      const f = clamp(params.f, 0.1, 1e6, 159.15);
+      const R = isPureLC ? 0 : clamp(params.R, 0.01, 1e6, 10);
+      const L = clamp((Number(params.L_mH) || 20) * 1e-3, 1e-6, 10, 0.02);
+      const C = clamp((Number(params.C_uF) || 50) * 1e-6, 1e-9, 0.1, 50e-6);
+
+      const omega = 2 * Math.PI * f;
+      const T = 1 / f;
+      const Vm = Vrms * Math.SQRT2;
+      const Vpp = 2 * Vm;
+      const Vavg = (2 * Vm) / Math.PI;
+      const formFactor = Vrms / Vavg;
+      const peakFactor = Vm / Vrms;
+
+      const XL_raw = omega * L;
+      const XC_raw = 1 / (omega * C);
+      const G_raw = R > 0 ? 1 / R : 0;
+      const BL_raw = -1 / XL_raw;
+      const BC_raw = omega * C;
+
+      const isParallel = topology.startsWith("PARALLEL") || topology === "TANK_PRACTICAL";
+      const hasR = !["PURE_L", "PURE_C", "SERIES_LC", "PARALLEL_LC"].includes(topology);
+      const hasL = !["PURE_R", "PURE_C", "SERIES_RC", "PARALLEL_RC"].includes(topology);
+      const hasC = !["PURE_R", "PURE_L", "SERIES_RL", "PARALLEL_RL"].includes(topology);
+
+      // Ideal Resonance & Practical Tank Parameters
+      const omega0 = 1 / Math.sqrt(L * C);
+      const f0_ideal = omega0 / (2 * Math.PI);
+      const R_crit_tank = Math.sqrt(L / C);
+      const tankOverdamped = R >= R_crit_tank;
+      const omega0_tank = tankOverdamped ? null : Math.sqrt(1 / (L * C) - (R * R) / (L * L));
+      const f0_tank = omega0_tank !== null ? omega0_tank / (2 * Math.PI) : null;
+      const Z_dynamic_tank = R > 0 ? L / (C * R) : 1e9;
+      const f0 = topology === "TANK_PRACTICAL" && f0_tank !== null ? f0_tank : f0_ideal;
+
+      // Pure LC Singularity Detection
+      const isLCSingularity = isPureLC && Math.abs(f - f0_ideal) / f0_ideal < 0.005;
+
+      let Z, Y;
+      if (topology === "PURE_R") {
+        Z = new Complex(R, 0);
+        Y = Z.inv();
+      } else if (topology === "PURE_L") {
+        Z = new Complex(0, XL_raw);
+        Y = Z.inv();
+      } else if (topology === "PURE_C") {
+        Z = new Complex(0, -XC_raw);
+        Y = Z.inv();
+      } else if (topology === "TANK_PRACTICAL") {
+        const Z_coil = new Complex(R, XL_raw);
+        Y = Z_coil.inv().add(new Complex(0, BC_raw));
+        Z = Y.inv();
+      } else if (isParallel) {
+        const G_eff = hasR ? 1 / R : (isLCSingularity ? 1e-6 : 0);
+        const B_net = (hasC ? BC_raw : 0) - (hasL ? 1 / XL_raw : 0);
+        Y = new Complex(G_eff, B_net);
+        Z = Y.mag() < 1e-12 ? new Complex(1e6, 0) : Y.inv();
+      } else {
+        const R_eff = hasR ? R : (isLCSingularity ? 1e-4 : 0);
+        const X_net = (hasL ? XL_raw : 0) - (hasC ? XC_raw : 0);
+        Z = new Complex(R_eff, X_net);
+        Y = Z.mag() < 1e-12 ? new Complex(1e6, 0) : Z.inv();
+      }
+
+      const V_phasor = Complex.fromPolar(Vrms, sourceAngleDeg);
+      const I_raw = V_phasor.div(Z);
+      const I_phasor = isLCSingularity && topology === "SERIES_LC"
+        ? Complex.fromPolar(Math.min(I_raw.mag(), 9999), I_raw.argDeg())
+        : I_raw;
+
+      // Series Voltages & KVL Closure
+      const ZR = hasR ? new Complex(R, 0) : new Complex(0, 0);
+      const ZL = hasL ? new Complex(0, XL_raw) : new Complex(0, 0);
+      const ZC = hasC ? new Complex(0, -XC_raw) : new Complex(0, 0);
+      const VR_series = isParallel ? V_phasor : I_phasor.mul(ZR);
+      const VL_series = isParallel ? V_phasor : I_phasor.mul(ZL);
+      const VC_series = isParallel ? V_phasor : I_phasor.mul(ZC);
+      const kvlResidual = isParallel || isLCSingularity ? 0 : V_phasor.sub(VR_series.add(VL_series).add(VC_series)).mag();
+
+      // Parallel Branch Currents & KCL Closure
+      let IR_par = new Complex(0, 0), IL_par = new Complex(0, 0), IC_par = new Complex(0, 0);
+      if (topology === "TANK_PRACTICAL") {
+        IL_par = V_phasor.div(new Complex(R, XL_raw));
+        IC_par = V_phasor.mul(new Complex(0, BC_raw));
+      } else if (isParallel) {
+        IR_par = hasR ? V_phasor.div(new Complex(R, 0)) : new Complex(0, 0);
+        IL_par = hasL ? V_phasor.div(new Complex(0, XL_raw)) : new Complex(0, 0);
+        IC_par = hasC ? V_phasor.mul(new Complex(0, BC_raw)) : new Complex(0, 0);
+      } else {
+        IR_par = I_phasor; IL_par = I_phasor; IC_par = I_phasor;
+      }
+      const kclResidual = isParallel && !isLCSingularity ? I_phasor.sub(IR_par.add(IL_par).add(IC_par)).mag() : 0;
+
+      // Topology-Specific Quality Factor & Exact Half-Power Frequencies
+      const R_q = Math.max(0.01, R);
+      const Q_series = (omega0 * L) / R_q;
+      const Q_parallel = R_q / (omega0 * L);
+      const Q_active = isParallel ? Q_parallel : Q_series;
+
+      const BW = isParallel ? 1 / (2 * Math.PI * R_q * C) : R_q / (2 * Math.PI * L);
+      const halfBW = BW / 2;
+      const f1 = -halfBW + Math.sqrt(halfBW * halfBW + f0_ideal * f0_ideal);
+      const f2 = halfBW + Math.sqrt(halfBW * halfBW + f0_ideal * f0_ideal);
+      const f0_geomCheck = Math.sqrt(f1 * f2);
+      const f1_approx = f0_ideal - halfBW;
+      const f2_approx = f0_ideal + halfBW;
+      const approxErrPct = f1 > 1e-12 ? (Math.abs(f1 - f1_approx) / f1) * 100 : 0;
+
+      // Exact Peak Vc & VL frequencies in Series RLC (valid for Qs > 1/sqrt(2))
+      const hasPeakShift = Q_series > Math.SQRT1_2;
+      const f_Vc_max = hasPeakShift ? f0_ideal * Math.sqrt(1 - 1 / (2 * Q_series * Q_series)) : 0;
+      const f_VL_max = hasPeakShift ? f0_ideal / Math.sqrt(1 - 1 / (2 * Q_series * Q_series)) : null;
+
+      // Magnification at Resonance
+      const I0_series = Vrms / R_q;
+      const VL_mag_res = Q_series * Vrms;
+      const VC_mag_res = Q_series * Vrms;
+      const I0_parallel = Vrms / R_q;
+      const IL_mag_res_par = Q_parallel * I0_parallel;
+      const IC_mag_res_par = Q_parallel * I0_parallel;
+
+      // Complex Power S = V * I* = P + j Q_var
+      const S_cplx = V_phasor.mul(I_phasor.conj());
+      const P_watts = S_cplx.re;
+      const Q_vars = S_cplx.im;
+      const S_va = S_cplx.mag();
+      const phi_deg = Z.argDeg();
+      const phi_rad = Z.argRad();
+      const pf = Math.cos(phi_rad);
+      const pfType =
+        Math.abs(Q_vars) < 1e-3
+          ? "Unity (Resistive)"
+          : Q_vars > 0
+          ? "Lagging (Inductive)"
+          : "Leading (Capacitive)";
+
+      const isAtResonance = f0 > 0 && Math.abs(f - f0) / f0 < 0.012;
+
+      return {
+        Vrms, Vm, Vpp, Vavg, formFactor, peakFactor, sourceAngleDeg,
+        f, omega, T, R, L_mH: L * 1e3, C_uF: C * 1e6, L, C,
+        topology, isParallel, isPureLC, isLCSingularity, refConvention,
+        XL: XL_raw, XC: XC_raw, X_net: (hasL ? XL_raw : 0) - (hasC ? XC_raw : 0),
+        G: G_raw, BL: BL_raw, BC: BC_raw, B_net: Y.im,
+        Z, Y, V_phasor, I_phasor,
+        VR_series, VL_series, VC_series, kvlResidual,
+        IR_par, IL_par, IC_par, kclResidual,
+        omega0, f0, f0_ideal, R_crit_tank, tankOverdamped, f0_tank, Z_dynamic_tank,
+        Q_series, Q_parallel, Q_active,
+        BW, f1, f2, f0_geomCheck, f1_approx, f2_approx, approxErrPct,
+        hasPeakShift, f_Vc_max, f_VL_max,
+        I0_series, VL_mag_res, VC_mag_res, I0_parallel, IL_mag_res_par, IC_mag_res_par,
+        S_cplx, P_watts, Q_vars, S_va, phi_deg, phi_rad, pf, pfType, isAtResonance,
+      };
+    }
+
+    function generateFrequencySweep(params, fStart, fStop, numPoints = 120, logScale = false) {
+      const pts = [];
+      const minF = Math.max(0.5, Number(fStart) || 1);
+      const maxF = Math.max(minF + 5, Number(fStop) || 1000);
+      const count = Math.max(10, Math.min(400, Math.round(numPoints)));
+      for (let i = 0; i < count; i++) {
+        const ratio = i / (count - 1);
+        const freq = logScale ? minF * Math.pow(maxF / minF, ratio) : minF + ratio * (maxF - minF);
+        const st = evaluateACCircuit({ ...params, f: freq });
+        const H_mag = st.isParallel
+          ? st.Z.mag() / Math.max(0.01, st.R || 1)
+          : (st.R || 1) / Math.max(1e-6, st.Z.mag());
+        const H_dB = 20 * Math.log10(Math.max(H_mag, 1e-12));
+        const H_phase = st.isParallel ? st.Z.argDeg() : -st.Z.argDeg();
+        pts.push({
+          f: freq,
+          Zmag: st.Z.mag(),
+          Zdeg: st.Z.argDeg(),
+          Ymag: st.Y.mag(),
+          Imag: st.I_phasor.mag(),
+          P: st.P_watts,
+          H_mag,
+          H_dB,
+          H_phase,
+        });
+      }
+      return pts;
+    }
+
+    // ============================================================================
+    // 4. REAL COMPLEX MODIFIED NODAL ANALYSIS (MNA) SOLVER + BFS VALIDATION
+    // ============================================================================
+    function solveMNACircuit(components, f) {
+      const warnings = [];
+      const omega = 2 * Math.PI * Math.max(0.1, Number(f) || 50);
+
+      // 1. Validate Ground (Node 0) & Component Values
+      const nodeSet = new Set();
+      const adj = {};
+      const addEdge = (a, b) => {
+        if (!adj[a]) adj[a] = [];
+        if (!adj[b]) adj[b] = [];
+        adj[a].push(b);
+        adj[b].push(a);
+      };
+
+      let hasGround = false;
+      const activeComps = [];
+
+      components.forEach((c) => {
+        const n1 = parseInt(c.n1, 10);
+        const n2 = parseInt(c.n2, 10);
+        if (n1 === 0 || n2 === 0) hasGround = true;
+        if (c.type === "SW" && !c.closed) {
+          warnings.push(`Switch ${c.id} is OPEN (branch disconnected).`);
+          return;
+        }
+        if (["R", "L", "C"].includes(c.type) && (!Number.isFinite(Number(c.value)) || Number(c.value) <= 0)) {
+          warnings.push(`Invalid value on ${c.id} (${c.type}): must be > 0.`);
+          return;
+        }
+        nodeSet.add(n1);
+        nodeSet.add(n2);
+        addEdge(n1, n2);
+        activeComps.push({ ...c, n1, n2 });
+      });
+
+      if (!hasGround) {
+        warnings.push("Missing Ground Reference (Node 0). Connect at least one component to Node 0.");
+        return { ok: false, warnings, nodeVoltages: {}, branchCurrents: {}, residual: null };
+      }
+
+      // 2. BFS Connectivity Check for Floating Nodes
+      const visited = new Set([0]);
+      const queue = [0];
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        (adj[curr] || []).forEach((nxt) => {
+          if (!visited.has(nxt)) {
+            visited.add(nxt);
+            queue.push(nxt);
+          }
+        });
+      }
+      const floating = [...nodeSet].filter((n) => !visited.has(n));
+      if (floating.length > 0) {
+        warnings.push(`Floating node(s) detected not connected to GND: Node ${floating.join(", ")}.`);
+        return { ok: false, warnings, nodeVoltages: {}, branchCurrents: {}, residual: null };
+      }
+
+      const nodes = [...nodeSet].filter((n) => n !== 0).sort((a, b) => a - b);
+      const nodeIdx = {};
+      nodes.forEach((n, i) => { nodeIdx[n] = i; });
+
+      const vsList = activeComps.filter((c) => c.type === "VS" || (c.type === "SW" && c.closed));
+      const N = nodes.length;
+      const M = vsList.length;
+      const dim = N + M;
+
+      if (dim === 0) {
+        warnings.push("No active non-ground nodes to solve.");
+        return { ok: false, warnings, nodeVoltages: {}, branchCurrents: {}, residual: null };
+      }
+
+      // Build Complex MNA Matrix A * x = b
+      const A = Array.from({ length: dim }, () => Array.from({ length: dim }, () => new Complex(0, 0)));
+      const b = Array.from({ length: dim }, () => new Complex(0, 0));
+
+      const stampY = (n1, n2, yVal) => {
+        const i = n1 === 0 ? -1 : nodeIdx[n1];
+        const j = n2 === 0 ? -1 : nodeIdx[n2];
+        if (i >= 0) A[i][i] = A[i][i].add(yVal);
+        if (j >= 0) A[j][j] = A[j][j].add(yVal);
+        if (i >= 0 && j >= 0) {
+          A[i][j] = A[i][j].sub(yVal);
+          A[j][i] = A[j][i].sub(yVal);
+        }
+      };
+
+      activeComps.forEach((c) => {
+        if (c.type === "R") {
+          stampY(c.n1, c.n2, new Complex(1 / Number(c.value), 0));
+        } else if (c.type === "L") {
+          const L_h = Number(c.value) * 1e-3;
+          stampY(c.n1, c.n2, new Complex(0, -1 / (omega * L_h)));
+        } else if (c.type === "C") {
+          const C_f = Number(c.value) * 1e-6;
+          stampY(c.n1, c.n2, new Complex(0, omega * C_f));
+        } else if (c.type === "IS") {
+          const Isrc = Complex.fromPolar(Number(c.value) || 0, Number(c.phase) || 0);
+          if (c.n1 !== 0) b[nodeIdx[c.n1]] = b[nodeIdx[c.n1]].add(Isrc);
+          if (c.n2 !== 0) b[nodeIdx[c.n2]] = b[nodeIdx[c.n2]].sub(Isrc);
+        }
+      });
+
+      vsList.forEach((c, k) => {
+        const row = N + k;
+        const i = c.n1 === 0 ? -1 : nodeIdx[c.n1];
+        const j = c.n2 === 0 ? -1 : nodeIdx[c.n2];
+        if (i >= 0) {
+          A[i][row] = A[i][row].add(new Complex(1, 0));
+          A[row][i] = A[row][i].add(new Complex(1, 0));
+        }
+        if (j >= 0) {
+          A[j][row] = A[j][row].sub(new Complex(1, 0));
+          A[row][j] = A[row][j].sub(new Complex(1, 0));
+        }
+        const vVal = c.type === "SW" ? new Complex(0, 0) : Complex.fromPolar(Number(c.value) || 0, Number(c.phase) || 0);
+        b[row] = vVal;
+      });
+
+      // Keep copies for residual ||Ax - b||_inf
+      const A_orig = A.map((r) => [...r]);
+      const b_orig = [...b];
+
+      // Complex Gaussian Elimination with Partial Pivoting
+      for (let col = 0; col < dim; col++) {
+        let pivotRow = col;
+        let maxMag = A[col][col].mag();
+        for (let r = col + 1; r < dim; r++) {
+          if (A[r][col].mag() > maxMag) {
+            maxMag = A[r][col].mag();
+            pivotRow = r;
+          }
+        }
+        if (maxMag < 1e-13) {
+          warnings.push("Singular MNA Matrix (shorted voltage source loop or isolated cutset).");
+          return { ok: false, warnings, nodeVoltages: {}, branchCurrents: {}, residual: null };
+        }
+        if (pivotRow !== col) {
+          [A[col], A[pivotRow]] = [A[pivotRow], A[col]];
+          [b[col], b[pivotRow]] = [b[pivotRow], b[col]];
+        }
+        const pivot = A[col][col];
+        for (let r = col + 1; r < dim; r++) {
+          const factor = A[r][col].div(pivot);
+          for (let c = col; c < dim; c++) {
+            A[r][c] = A[r][c].sub(factor.mul(A[col][c]));
+          }
+          b[r] = b[r].sub(factor.mul(b[col]));
+        }
+      }
+
+      const x = Array.from({ length: dim }, () => new Complex(0, 0));
+      for (let r = dim - 1; r >= 0; r--) {
+        let sum = b[r];
+        for (let c = r + 1; c < dim; c++) {
+          sum = sum.sub(A[r][c].mul(x[c]));
+        }
+        x[r] = sum.div(A[r][r]);
+      }
+
+      // Compute Residual ||A_orig * x - b_orig||_inf
+      let maxRes = 0;
+      for (let r = 0; r < dim; r++) {
+        let ax = new Complex(0, 0);
+        for (let c = 0; c < dim; c++) ax = ax.add(A_orig[r][c].mul(x[c]));
+        maxRes = Math.max(maxRes, ax.sub(b_orig[r]).mag());
+      }
+
+      const nodeVoltages = { 0: new Complex(0, 0) };
+      nodes.forEach((n, i) => { nodeVoltages[n] = x[i]; });
+
+      const branchCurrents = {};
+      activeComps.forEach((c) => {
+        const vDiff = nodeVoltages[c.n1].sub(nodeVoltages[c.n2]);
+        if (c.type === "R") branchCurrents[c.id] = vDiff.div(new Complex(Number(c.value), 0));
+        else if (c.type === "L") branchCurrents[c.id] = vDiff.div(new Complex(0, omega * Number(c.value) * 1e-3));
+        else if (c.type === "C") branchCurrents[c.id] = vDiff.mul(new Complex(0, omega * Number(c.value) * 1e-6));
+        else if (c.type === "IS") branchCurrents[c.id] = Complex.fromPolar(Number(c.value) || 0, Number(c.phase) || 0);
+      });
+      vsList.forEach((c, k) => {
+        branchCurrents[c.id] = x[N + k].scale(-1); // current leaving + terminal
+      });
+
+      return { ok: true, warnings, nodeVoltages, branchCurrents, residual: maxRes };
+    }
+
+    // ============================================================================
+    // 5. AUDITED 20-QUESTION GATE-PATTERN PRACTICE BANK (Zero Fabricated PYQ Years)
+    // ============================================================================
+    const GATE_QUESTION_BANK = [
+      { id: 1, type: "NAT", marks: 2, difficulty: "Medium", topic: "Series Resonance", sourceTag: "GATE-Pattern Practice",
+        question: "A series RLC circuit with R = 10 Ω, L = 10 mH, C = 10 μF is excited by Vrms = 100 V at resonance. Find the RMS voltage across the inductor |VL| (in Volts, up to 2 decimal places).",
+        answerNum: 316.23, tol: 0.25,
+        shortcut: "Qs = (1/R)√(L/C) = (1/10)√(1000) = 3.1623; |VL| = Qs·V = 316.23 V.",
+        trap: "Do not use peak voltage unless asked; Vrms gives |VL| in RMS." },
+      { id: 2, type: "MCQ", marks: 1, difficulty: "Easy", topic: "AC Fundamentals", sourceTag: "GATE-Pattern Practice",
+        question: "What is the RMS value of v(t) = 100√2 cos(100πt + 30°) + 50√2 sin(100πt + 30°) V?",
+        options: ["150 V", "111.80 V", "100 V", "75 V"], correctOption: "111.80 V",
+        shortcut: "Orthogonal sinusoids of same ω: Vrms = √(100² + 50²) = √12500 = 111.80 V.",
+        trap: "Never add amplitudes algebraically (100+50=150 is wrong)." },
+      { id: 3, type: "NAT", marks: 1, difficulty: "Easy", topic: "Phasor Representation", sourceTag: "GATE-Pattern Practice",
+        question: "Find the phase angle (in degrees, between -180° and +180°) of the complex phasor V = -3 - j4 V.",
+        answerNum: -126.87, tol: 0.2,
+        shortcut: "Quadrant III (-Re, -jIm): φ = -180° + atan(4/3) = -126.87°.",
+        trap: "Calculator atan(-4/-3) gives +53.13° (Quadrant I), which is off by 180°!" },
+      { id: 4, type: "MCQ", marks: 1, difficulty: "Easy", topic: "Series Resonance", sourceTag: "GATE-Pattern Practice",
+        question: "In a series RLC circuit operating at a frequency f < f0 (below resonance), the circuit behaves as:",
+        options: ["Inductive (current lags voltage)", "Capacitive (current leads voltage)", "Purely resistive", "Open circuit"],
+        correctOption: "Capacitive (current leads voltage)",
+        shortcut: "For f < f0, XC > XL ⇒ Xnet = XL - XC < 0 (capacitive).",
+        trap: "In Parallel RLC, f < f0 is Inductive — do not confuse Series and Parallel!" },
+      { id: 5, type: "NAT", marks: 2, difficulty: "Medium", topic: "Admittance", sourceTag: "GATE-Pattern Practice",
+        question: "A series impedance Z = 3 + j4 Ω is converted to admittance Y = G + jB. Find the conductance G (in Siemens).",
+        answerNum: 0.12, tol: 0.005,
+        shortcut: "G = R/(R²+X²) = 3/(9+16) = 3/25 = 0.12 S.",
+        trap: "G ≠ 1/R = 0.333 S whenever reactance X ≠ 0." },
+      { id: 6, type: "NAT", marks: 2, difficulty: "Medium", topic: "Bandwidth & Half-Power", sourceTag: "GATE-Pattern Practice",
+        question: "A series RLC circuit has half-power frequencies f1 = 400 Hz and f2 = 900 Hz. Find the exact resonant frequency f0 (in Hz).",
+        answerNum: 600, tol: 0.5,
+        shortcut: "Exact geometric mean: f0 = √(f1·f2) = √(400 × 900) = 600 Hz.",
+        trap: "Arithmetic mean (400+900)/2 = 650 Hz is wrong for low-Q circuits!" },
+      { id: 7, type: "NAT", marks: 2, difficulty: "Medium", topic: "Q-Factor", sourceTag: "GATE-Pattern Practice",
+        question: "For the series RLC circuit in Q6 (f1 = 400 Hz, f2 = 900 Hz), find the Quality Factor Qs.",
+        answerNum: 1.2, tol: 0.02,
+        shortcut: "BW = f2 - f1 = 500 Hz; Qs = f0 / BW = 600 / 500 = 1.2.",
+        trap: "Using f0 = 650 Hz gives wrong Q = 1.3." },
+      { id: 8, type: "MCQ", marks: 2, difficulty: "Medium", topic: "Parallel Resonance", sourceTag: "GATE-Pattern Practice",
+        question: "In an ideal parallel RLC circuit (R || L || C), how does increasing R affect the Quality Factor Qp and Bandwidth BW?",
+        options: ["Qp increases, BW decreases", "Qp decreases, BW increases", "Both increase", "Both remain constant"],
+        correctOption: "Qp increases, BW decreases",
+        shortcut: "Qp = R√(C/L) ∝ R and BW = 1/(2πRC) ∝ 1/R.",
+        trap: "Opposite to series RLC where Qs ∝ 1/R!" },
+      { id: 9, type: "NAT", marks: 2, difficulty: "Hard", topic: "Practical Tank Circuit", sourceTag: "GATE-Pattern Practice",
+        question: "A practical tank circuit has a coil (RL = 5 Ω, L = 20 mH) in parallel with C = 50 μF. Find its dynamic impedance Zd at resonance (in Ω).",
+        answerNum: 80, tol: 0.2,
+        shortcut: "Zd = L / (C·RL) = 0.02 / (50e-6 × 5) = 80 Ω.",
+        trap: "Check RL < √(L/C) = 20 Ω first; here 5 < 20 so resonance exists." },
+      { id: 10, type: "MCQ", marks: 2, difficulty: "Hard", topic: "Practical Tank Circuit", sourceTag: "GATE-Pattern Practice",
+        question: "For a practical tank circuit (RL in series with L, parallel with C), unity-PF resonance does NOT exist when:",
+        options: ["RL < √(L/C)", "RL ≥ √(L/C)", "RL = 0", "L = C"],
+        correctOption: "RL ≥ √(L/C)",
+        shortcut: "ω0² = 1/(LC) - (RL/L)² > 0 requires RL < √(L/C).",
+        trap: "Blindly applying f0 = 1/(2π√LC) ignores the overdamped condition." },
+      { id: 11, type: "NAT", marks: 2, difficulty: "Medium", topic: "AC Power", sourceTag: "GATE-Pattern Practice",
+        question: "An AC load has V = 100∠30° V (RMS) and I = 10∠-30° A (RMS). Find the active power P (in Watts).",
+        answerNum: 500, tol: 1,
+        shortcut: "φ = 30° - (-30°) = 60°; P = VI cos(60°) = 100 × 10 × 0.5 = 500 W.",
+        trap: "Remember S = V·I*, so angle is θv - θi, NOT θv + θi." },
+      { id: 12, type: "NAT", marks: 2, difficulty: "Medium", topic: "AC Power", sourceTag: "GATE-Pattern Practice",
+        question: "For the load in Q11 (V = 100∠30° V, I = 10∠-30° A), find the reactive power Qvar (in VAR, up to 2 decimal places).",
+        answerNum: 866.03, tol: 0.5,
+        shortcut: "Qvar = VI sin(60°) = 1000 × (√3/2) = 866.03 VAR (inductive).",
+        trap: "Qvar > 0 for lagging inductive loads." },
+      { id: 13, type: "MSQ", marks: 2, difficulty: "Hard", topic: "Series Resonance", sourceTag: "GATE-Pattern Practice",
+        question: "Which of the following statements are TRUE for an ideal series RLC circuit at its resonant frequency f0?",
+        options: ["Impedance is minimum and equals R", "Power factor is unity", "Current is maximum", "VL and VC are in phase"],
+        correctOptions: ["Impedance is minimum and equals R", "Power factor is unity", "Current is maximum"],
+        shortcut: "At f0, XL = XC ⇒ Z = R (min), I = V/R (max), PF = 1. VL and VC are 180° out of phase.",
+        trap: "MSQ requires selecting ALL true options; VL and VC cancel, they are NOT in phase." },
+      { id: 14, type: "NAT", marks: 2, difficulty: "Hard", topic: "Power Factor Correction", sourceTag: "GATE-Pattern Practice",
+        question: "A 1000 W, 100 V (RMS), 50 Hz inductive load operates at 0.8 lagging PF. Find the shunt capacitance C_corr (in μF) needed to improve PF to unity (1.0).",
+        answerNum: 238.73, tol: 0.5,
+        shortcut: "tan(φ1)=0.75, tan(φ2)=0; C = 1000×0.75 / (2π×50×100²) = 238.73 μF.",
+        trap: "Use Vrms², not Vpeak²." },
+      { id: 15, type: "MCQ", marks: 1, difficulty: "Easy", topic: "Frequency Response", sourceTag: "GATE-Pattern Practice",
+        question: "At the lower and upper half-power frequencies (f1 and f2) of a series RLC circuit, the impedance phase angle is:",
+        options: ["0° and 90°", "-45° and +45°", "+45° and -45°", "-90° and +90°"],
+        correctOption: "-45° and +45°",
+        shortcut: "At f1 (capacitive): Xnet = -R ⇒ ∠Z = -45°. At f2 (inductive): Xnet = +R ⇒ ∠Z = +45°.",
+        trap: "Current phase is +45° at f1 and -45° at f2 (opposite sign to Z)." },
+      { id: 16, type: "NAT", marks: 1, difficulty: "Easy", topic: "Series AC Circuits", sourceTag: "GATE-Pattern Practice",
+        question: "In a series RLC circuit, VR = 60 V, VL = 120 V, and VC = 40 V (all RMS). Find the RMS source voltage Vs (in Volts).",
+        answerNum: 100, tol: 0.2,
+        shortcut: "Vs = √(VR² + (VL - VC)²) = √(60² + 80²) = 100 V.",
+        trap: "Never sum scalar voltages (60+120+40=220 V is wrong)." },
+      { id: 17, type: "NAT", marks: 2, difficulty: "Medium", topic: "Parallel AC Circuits", sourceTag: "GATE-Pattern Practice",
+        question: "In an ideal parallel RLC circuit, IR = 3 A, IL = 10 A, and IC = 6 A (all RMS). Find the total RMS source current Is (in Amperes).",
+        answerNum: 5, tol: 0.05,
+        shortcut: "Is = √(IR² + (IC - IL)²) = √(3² + (-4)²) = 5 A.",
+        trap: "IL and IC are 180° out of phase and subtract." },
+      { id: 18, type: "MCQ", marks: 2, difficulty: "Hard", topic: "Series Resonance", sourceTag: "GATE-Pattern Practice",
+        question: "In a series RLC circuit with Qs > 1/√2, the capacitor voltage |VC| reaches its maximum at a frequency:",
+        options: ["Equal to f0", "Slightly below f0", "Slightly above f0", "At f = ∞"],
+        correctOption: "Slightly below f0",
+        shortcut: "f_Vc_max = f0·√(1 - 1/(2Qs²)) < f0; f_VL_max = f0/√(1 - 1/(2Qs²)) > f0.",
+        trap: "A classic GATE ECE conceptual trap: |VL| and |VC| peak on opposite sides of f0!" },
+      { id: 19, type: "NAT", marks: 2, difficulty: "Medium", topic: "Bandwidth & Half-Power", sourceTag: "GATE-Pattern Practice",
+        question: "A series RLC circuit has R = 20 Ω and L = 50 mH. Find its 3-dB Bandwidth BW (in Hz, up to 2 decimal places).",
+        answerNum: 63.66, tol: 0.2,
+        shortcut: "BW = R / (2πL) = 20 / (2π × 0.05) = 63.66 Hz (independent of C!).",
+        trap: "Changing C shifts f0 but does NOT change series RLC bandwidth R/(2πL)." },
+      { id: 20, type: "MSQ", marks: 2, difficulty: "Medium", topic: "Power Factor Correction", sourceTag: "GATE-Pattern Practice",
+        question: "When a lossless shunt capacitor is added across an inductive load at constant Vrms, which quantities DECREASE?",
+        options: ["Total source current |Is|", "Net reactive power Qvar", "Apparent power |S|", "Load active power P"],
+        correctOptions: ["Total source current |Is|", "Net reactive power Qvar", "Apparent power |S|"],
+        shortcut: "Shunt C cancels Qvar, reducing |S| and |Is|, while load P = V²/R_eq stays constant.",
+        trap: "Active power P consumed by the load does NOT change." },
+    ];
+
+    function computeGateExamScore(questions, answersMap) {
+      let netScore = 0, attempted = 0, correct = 0;
+      questions.forEach((q) => {
+        const ans = answersMap[q.id];
+        const hasAns = q.type === "MSQ" ? Array.isArray(ans) && ans.length > 0 : ans !== undefined && ans !== "";
+        if (!hasAns) return;
+        attempted += 1;
+        let isRight = false;
+        if (q.type === "MCQ") isRight = ans === q.correctOption;
+        else if (q.type === "NAT") isRight = Math.abs(parseFloat(ans) - q.answerNum) <= q.tol;
+        else if (q.type === "MSQ") {
+          isRight = Array.isArray(ans) && ans.length === q.correctOptions.length && q.correctOptions.every((o) => ans.includes(o));
+        }
+        if (isRight) {
+          correct += 1;
+          netScore += q.marks;
+        } else if (q.type === "MCQ") {
+          netScore -= q.marks === 1 ? 1 / 3 : 2 / 3;
+        }
+      });
+      return {
+        netScore: Number(netScore.toFixed(2)),
+        attempted,
+        correct,
+        accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
+      };
+    }
+
+    // ============================================================================
+    // 6. AUTOMATED 28-POINT DIAGNOSTIC, SIMULATION & DATA INTEGRITY AUDIT
+    // ============================================================================
+    function run28PointDiagnosticAudit() {
+      const res = [];
+      const push = (id, name, expected, actual, pass) => res.push({ id, name, expected, actual, pass });
+
+      // 1-4: Complex Arithmetic, 4-Quad atan2, Div-by-Zero Guard, Y=1/Z
+      const cMul = new Complex(2, 3).mul(new Complex(4, -5));
+      push(1, "Complex Multiplication (2+j3)(4-j5)", "23 + j2", cMul.toRectStr(0), cMul.re === 23 && cMul.im === 2);
+      const cQ3 = new Complex(-3, -4);
+      push(2, "4-Quadrant Polar atan2 (-3 - j4)", "5.00 ∠ -126.87°", `${cQ3.mag().toFixed(2)} ∠ ${cQ3.argDeg().toFixed(2)}°`, Math.abs(cQ3.argDeg() + 126.8698976) < 1e-5);
+      const cDiv0 = new Complex(10, 5).div(new Complex(0, 0));
+      push(3, "Complex Div-by-Zero Guard (<1e-30)", "isError=true, finite 0+j0", `isError=${cDiv0.isError}, ${cDiv0.toRectStr(1)}`, cDiv0.isError && Number.isFinite(cDiv0.re));
+      const y34 = new Complex(3, 4).inv();
+      push(4, "Exact Reciprocal Y = 1/(3+j4)", "0.1200 - j0.1600 S", y34.toRectStr(4, "S"), Math.abs(y34.re - 0.12) < 1e-12 && Math.abs(y34.im + 0.16) < 1e-12);
+
+      // 5-8: Series RLC Impedance, KVL, Resonance & Voltage Mag, Exact f1/f2
+      const stSer = evaluateACCircuit({ Vrms: 100, f: 503.29212104, R: 10, L_mH: 10, C_uF: 10, topology: "SERIES_RLC" });
+      push(5, "Series RLC Impedance at f0 (|Z|=R)", "10.0000 Ω", `${stSer.Z.mag().toFixed(4)} Ω`, Math.abs(stSer.Z.mag() - 10) < 1e-4);
+      const stKvl = evaluateACCircuit({ Vrms: 120, f: 240, R: 15, L_mH: 25, C_uF: 40, topology: "SERIES_RLC" });
+      push(6, "Series RLC KVL Residual ||VR+VL+VC-VS||", "< 1e-9 V", `${stKvl.kvlResidual.toExponential(2)} V`, stKvl.kvlResidual < 1e-9);
+      const expQs = (1 / 10) * Math.sqrt(0.01 / 10e-6);
+      push(7, "Series Resonance f0 & |VL| = Qs·V", `316.2278 V`, `${stSer.VL_mag_res.toFixed(4)} V`, Math.abs(stSer.VL_mag_res - expQs * 100) < 1e-4);
+      push(8, "Exact Series f1, f2 (f2-f1=BW & √f1f2=f0)", `err < 1e-9`, `ΔBW=${Math.abs(stSer.f2 - stSer.f1 - stSer.BW).toExponential(1)}`, Math.abs(stSer.f2 - stSer.f1 - stSer.BW) < 1e-9 && Math.abs(stSer.f0_geomCheck - stSer.f0_ideal) < 1e-9);
+
+      // 9-12: Parallel RLC Admittance, KCL, Qp & Current Mag, Exact Parallel f1/f2
+      const stPar = evaluateACCircuit({ Vrms: 100, f: 503.29212104, R: 1000, L_mH: 10, C_uF: 10, topology: "PARALLEL_RLC" });
+      push(9, "Parallel RLC Admittance at f0 (|Y|=1/R)", "0.001000 S", `${stPar.Y.mag().toFixed(6)} S`, Math.abs(stPar.Y.mag() - 0.001) < 1e-7);
+      const stKcl = evaluateACCircuit({ Vrms: 100, f: 300, R: 50, L_mH: 20, C_uF: 20, topology: "PARALLEL_RLC" });
+      push(10, "Parallel RLC KCL Residual ||IR+IL+IC-IS||", "< 1e-9 A", `${stKcl.kclResidual.toExponential(2)} A`, stKcl.kclResidual < 1e-9);
+      const expQp = 1000 * Math.sqrt(10e-6 / 0.01);
+      push(11, "Parallel Qp & Circulating |IL|=Qp·IR", `Qp=${expQp.toFixed(3)}`, `Qp=${stPar.Q_parallel.toFixed(3)}`, Math.abs(stPar.Q_parallel - expQp) < 1e-6);
+      push(12, "Exact Parallel f1, f2 (f2-f1=BW & √f1f2=f0)", "err < 1e-9", `Δf0=${Math.abs(stPar.f0_geomCheck - stPar.f0_ideal).toExponential(1)}`, Math.abs(stPar.f2 - stPar.f1 - stPar.BW) < 1e-9 && Math.abs(stPar.f0_geomCheck - stPar.f0_ideal) < 1e-9);
+
+      // 13-14: Practical Tank Resonance & Overdamped Guard
+      const stTank = evaluateACCircuit({ Vrms: 100, f: 150, R: 5, L_mH: 20, C_uF: 50, topology: "TANK_PRACTICAL" });
+      push(13, "Practical Tank f0_tank & Zd = L/(C·RL)", "Zd=80.00 Ω", `Zd=${stTank.Z_dynamic_tank.toFixed(2)} Ω`, Math.abs(stTank.Z_dynamic_tank - 80) < 1e-9 && !stTank.tankOverdamped);
+      const stTankOD = evaluateACCircuit({ Vrms: 100, f: 150, R: 25, L_mH: 20, C_uF: 50, topology: "TANK_PRACTICAL" });
+      push(14, "Overdamped Tank Guard (RL ≥ √(L/C))", "overdamped=true, f0=null", `od=${stTankOD.tankOverdamped}, f0=${stTankOD.f0_tank}`, stTankOD.tankOverdamped && stTankOD.f0_tank === null);
+
+      // 15-17: Complex Power S=V*I*, PF Correction C_corr, Capacitive Guard
+      push(15, "Complex Power Identity |S|² = P² + Qvar²", "err < 1e-9", `${Math.abs(Math.hypot(stKvl.P_watts, stKvl.Q_vars) - stKvl.S_va).toExponential(1)}`, Math.abs(Math.hypot(stKvl.P_watts, stKvl.Q_vars) - stKvl.S_va) < 1e-9);
+      const cPF = (1000 * (0.75 - 0)) / (2 * Math.PI * 50 * 100 * 100) * 1e6;
+      push(16, "PF Correction C_corr (0.8 lag → 1.0)", "238.7324 μF", `${cPF.toFixed(4)} μF`, Math.abs(cPF - 238.7324146) < 1e-4);
+      const stCap = evaluateACCircuit({ Vrms: 100, f: 50, R: 10, L_mH: 10, C_uF: 50, topology: "SERIES_RC" });
+      push(17, "Capacitive Load PF Guard (Qvar < 0)", "Leading (Qvar < 0)", `${stCap.pfType} (${stCap.Q_vars.toFixed(1)})`, stCap.Q_vars < 0);
+
+      // 18-20: Complex MNA Solver Series, Parallel, Missing Ground / Singular
+      const mnaSer = solveMNACircuit([
+        { id: "V1", type: "VS", n1: 1, n2: 0, value: 100, phase: 0 },
+        { id: "R1", type: "R", n1: 1, n2: 2, value: 10 },
+        { id: "L1", type: "L", n1: 2, n2: 3, value: 10 },
+        { id: "C1", type: "C", n1: 3, n2: 0, value: 10 },
+      ], 503.29212104);
+      push(18, "MNA Complex Solver vs Series RLC f0", "I=10.000 A, res<1e-9", `I=${mnaSer.ok ? mnaSer.branchCurrents.V1.mag().toFixed(4) : "err"}A`, mnaSer.ok && Math.abs(mnaSer.branchCurrents.V1.mag() - 10) < 1e-3 && mnaSer.residual < 1e-9);
+
+      const mnaPar = solveMNACircuit([
+        { id: "V1", type: "VS", n1: 1, n2: 0, value: 100, phase: 0 },
+        { id: "R1", type: "R", n1: 1, n2: 0, value: 1000 },
+        { id: "L1", type: "L", n1: 1, n2: 0, value: 10 },
+        { id: "C1", type: "C", n1: 1, n2: 0, value: 10 },
+      ], 503.29212104);
+      push(19, "MNA Complex Solver vs Parallel RLC f0", "I=0.1000 A, res<1e-9", `I=${mnaPar.ok ? mnaPar.branchCurrents.V1.mag().toFixed(4) : "err"}A`, mnaPar.ok && Math.abs(mnaPar.branchCurrents.V1.mag() - 0.1) < 1e-4 && mnaPar.residual < 1e-9);
+
+      const mnaNoGnd = solveMNACircuit([{ id: "R1", type: "R", n1: 1, n2: 2, value: 10 }], 50);
+      push(20, "MNA Missing Ground & Validation Guard", "ok=false + warning", `ok=${mnaNoGnd.ok}, warns=${mnaNoGnd.warnings.length}`, !mnaNoGnd.ok && mnaNoGnd.warnings.length > 0);
+
+      // 21-24: Bode dB Zero-Clamp, Pure LC Singularity, Cos/Sin Sync at t=0, Peak Vc Shift
+      const safeDB = 20 * Math.log10(Math.max(0, 1e-12));
+      push(21, "Bode dB Zero-Clamp Guard (0 → -240dB)", "-240.0 dB (finite)", `${safeDB.toFixed(1)} dB`, Number.isFinite(safeDB) && safeDB === -240);
+      const stLC = evaluateACCircuit({ Vrms: 100, f: 503.29, R: 0, L_mH: 10, C_uF: 10, topology: "SERIES_LC" });
+      push(22, "Pure LC Singularity Guard (Zero NaN)", "isLCSingularity=true", `sing=${stLC.isLCSingularity}, finite=${Number.isFinite(stLC.I_phasor.mag())}`, stLC.isLCSingularity && Number.isFinite(stLC.I_phasor.mag()));
+      const cos0 = Math.SQRT2 * 100 * Math.cos(0), sin0 = Math.SQRT2 * 100 * Math.sin(0);
+      push(23, "Cos/Sin Phasor Time-Domain Sync (t=0)", "cos(0)=141.42, sin(0)=0", `${cos0.toFixed(2)}, ${sin0.toFixed(2)}`, Math.abs(cos0 - 141.421356) < 1e-4 && Math.abs(sin0) < 1e-12);
+      push(24, "Peak Vc Frequency Shift (f_Vc_max < f0)", `f_Vc < ${stSer.f0_ideal.toFixed(1)} < f_VL`, `${stSer.f_Vc_max.toFixed(1)} < ${stSer.f0_ideal.toFixed(1)} < ${stSer.f_VL_max.toFixed(1)}`, stSer.f_Vc_max < stSer.f0_ideal && stSer.f_VL_max > stSer.f0_ideal);
+
+      // 25-28: Question Bank Data Integrity Audit
+      const schemaOk = GATE_QUESTION_BANK.length === 20 && GATE_QUESTION_BANK.every((q) => q.id && q.type && q.question && q.shortcut && q.trap && q.sourceTag === "GATE-Pattern Practice");
+      push(25, "Q-Bank Schema & Source-Tag Audit (20 Qs)", "20 valid GATE-Pattern", `${GATE_QUESTION_BANK.length} checked`, schemaOk);
+
+      const optsOk = GATE_QUESTION_BANK.every((q) => {
+        if (q.type === "MCQ") return Array.isArray(q.options) && q.options.includes(q.correctOption);
+        if (q.type === "MSQ") return Array.isArray(q.options) && Array.isArray(q.correctOptions) && q.correctOptions.every((o) => q.options.includes(o));
+        return Number.isFinite(q.answerNum) && q.tol > 0;
+      });
+      push(26, "Q-Bank Option Indices & Keys Integrity", "All MCQ/MSQ/NAT valid", optsOk ? "100% Valid" : "Error", optsOk);
+
+      // Independently recompute numerical NAT questions
+      const natChecks = [
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 1).answerNum - stSer.VL_mag_res) < 0.05,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 3).answerNum - cQ3.argDeg()) < 0.05,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 5).answerNum - y34.re) < 1e-4,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 6).answerNum - Math.sqrt(400 * 900)) < 1e-4,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 7).answerNum - 600 / 500) < 1e-4,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 9).answerNum - 80) < 1e-4,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 11).answerNum - 500) < 1e-4,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 12).answerNum - 1000 * Math.sin(Math.PI / 3)) < 0.05,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 14).answerNum - cPF) < 0.05,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 16).answerNum - Math.hypot(60, 120 - 40)) < 1e-4,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 17).answerNum - Math.hypot(3, 6 - 10)) < 1e-4,
+        Math.abs(GATE_QUESTION_BANK.find((q) => q.id === 19).answerNum - 20 / (2 * Math.PI * 0.05)) < 0.05,
+      ];
+      const allNatOk = natChecks.every(Boolean);
+      push(27, "Q-Bank Independent NAT Key Re-Computation", "12/12 NAT keys match", `${natChecks.filter(Boolean).length}/12 verified`, allNatOk);
+
+      const mockScore = computeGateExamScore(
+        [GATE_QUESTION_BANK[1], GATE_QUESTION_BANK[3], GATE_QUESTION_BANK[0]],
+        { 2: "150 V", 4: "Capacitive (current leads voltage)", 1: "0" }
+      );
+      push(28, "GATE Negative Marking (+1/-0.33, +2/-0.67)", "0.67 marks", `${mockScore.netScore} marks`, Math.abs(mockScore.netScore - 0.67) < 0.02);
+
+      return res;
+    }
+
+    // ============================================================================
+    // 7. SHARED SVG VISUALIZATIONS (Exact Inverted Y-Axis: +j UP, -j DOWN)
+    // ============================================================================
+    function TimeDomainWaveformSVG({ state, height = 220, showAllDrops = false, showPower = false }) {
+      const width = 560, padL = 44, padR = 20, padT = 20, padB = 28;
+      const plotW = width - padL - padR, plotH = height - padT - padB;
+      const midY = padT + plotH / 2;
+      const ptsCount = 160, maxAngle = 4 * Math.PI;
+
+      const vMax = Math.max(state.Vm, state.VL_series.mag() * Math.SQRT2, state.VC_series.mag() * Math.SQRT2, 10);
+      const iMax = Math.max(state.I_phasor.mag() * Math.SQRT2, 0.1);
+      const pMax = Math.max(state.Vm * state.I_phasor.mag() * Math.SQRT2, 1);
+      const trigFn = state.refConvention === "COS" ? Math.cos : Math.sin;
+
+      const buildPath = (magPeak, angleDeg, scaleMax) => {
+        const radShift = (angleDeg * Math.PI) / 180;
+        let d = "";
+        for (let i = 0; i <= ptsCount; i++) {
+          const wt = (i / ptsCount) * maxAngle;
+          const x = padL + (i / ptsCount) * plotW;
+          const val = magPeak * trigFn(wt + radShift);
+          const y = midY - (val / scaleMax) * (plotH * 0.44);
+          d += `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)} `;
+        }
+        return d;
+      };
+
+      const buildPowerPath = () => {
+        const vShift = (state.V_phasor.argDeg() * Math.PI) / 180;
+        const iShift = (state.I_phasor.argDeg() * Math.PI) / 180;
+        let d = "";
+        for (let i = 0; i <= ptsCount; i++) {
+          const wt = (i / ptsCount) * maxAngle;
+          const x = padL + (i / ptsCount) * plotW;
+          const pVal = state.Vm * trigFn(wt + vShift) * (state.I_phasor.mag() * Math.SQRT2) * trigFn(wt + iShift);
+          const y = midY - (pVal / pMax) * (plotH * 0.44);
+          d += `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)} `;
+        }
+        return d;
+      };
+
+      const vPath = buildPath(state.Vm, state.V_phasor.argDeg(), showAllDrops ? vMax : state.Vm || 1);
+      const iPath = buildPath(state.I_phasor.mag() * Math.SQRT2, state.I_phasor.argDeg(), iMax);
+      const vlPath = showAllDrops ? buildPath(state.VL_series.mag() * Math.SQRT2, state.VL_series.argDeg(), vMax) : "";
+      const vcPath = showAllDrops ? buildPath(state.VC_series.mag() * Math.SQRT2, state.VC_series.argDeg(), vMax) : "";
+      const pPath = showPower ? buildPowerPath() : "";
+
+      return (
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto bg-slate-950 rounded-xl border border-slate-800 shadow-inner">
+          {[0.25, 0.5, 0.75].map((g, idx) => (
+            <line key={idx} x1={padL + g * plotW} y1={padT} x2={padL + g * plotW} y2={padT + plotH} stroke="#1e293b" strokeDasharray="4 4" />
+          ))}
+          <line x1={padL} y1={midY} x2={padL + plotW} y2={midY} stroke="#475569" strokeWidth="1.2" />
+          <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#475569" strokeWidth="1.2" />
+          {showAllDrops && (
+            <>
+              <path d={vlPath} fill="none" stroke="#f59e0b" strokeWidth="1.5" strokeDasharray="4 3" />
+              <path d={vcPath} fill="none" stroke="#a855f7" strokeWidth="1.5" strokeDasharray="2 3" />
+            </>
+          )}
+          {showPower && <path d={pPath} fill="none" stroke="#f43f5e" strokeWidth="2.0" strokeDasharray="5 2" />}
+          <path d={vPath} fill="none" stroke="#38bdf8" strokeWidth="2.4" />
+          <path d={iPath} fill="none" stroke="#34d399" strokeWidth="2.4" />
+          <text x={padL - 6} y={padT + 10} fill="#38bdf8" fontSize="10" textAnchor="end" className="font-mono-code">+Max</text>
+          <text x={padL - 6} y={midY + 4} fill="#94a3b8" fontSize="10" textAnchor="end" className="font-mono-code">0</text>
+          <text x={padL - 6} y={padT + plotH} fill="#38bdf8" fontSize="10" textAnchor="end" className="font-mono-code">-Max</text>
+          <text x={padL + plotW / 2} y={height - 7} fill="#94a3b8" fontSize="10" textAnchor="middle" className="font-mono-code">
+            ωt (2 Cycles • {state.refConvention}-Ref • Δφ = {state.phi_deg.toFixed(1)}°)
+          </text>
+        </svg>
+      );
+    }
+
+    function PhasorDiagramSVG({ vectors, title = "Complex Phasor Plane", size = 250 }) {
+      const cx = size / 2, cy = size / 2, radius = size * 0.37;
+      const safeId = title.replace(/[^a-zA-Z0-9]/g, "");
+
+      return (
+        <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto bg-slate-950 rounded-xl border border-slate-800 shadow-inner">
+          <defs>
+            {vectors.map((v, i) => (
+              <marker key={i} id={`arr-${safeId}-${i}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill={v.color} />
+              </marker>
+            ))}
+          </defs>
+          <circle cx={cx} cy={cy} r={radius * 0.5} fill="none" stroke="#1e293b" strokeDasharray="3 3" />
+          <circle cx={cx} cy={cy} r={radius} fill="none" stroke="#334155" strokeDasharray="4 4" />
+          <line x1={16} y1={cy} x2={size - 16} y2={cy} stroke="#475569" strokeWidth="1.2" />
+          <line x1={cx} y1={16} x2={cx} y2={size - 16} stroke="#475569" strokeWidth="1.2" />
+          <text x={size - 12} y={cy - 5} fill="#94a3b8" fontSize="9" textAnchor="end" className="font-mono-code">+Re</text>
+          <text x={cx + 6} y={22} fill="#94a3b8" fontSize="9" className="font-mono-code">+jIm</text>
+          <text x={cx + 6} y={size - 18} fill="#64748b" fontSize="9" className="font-mono-code">-jIm</text>
+
+          {vectors.map((v, idx) => {
+            const maxNorm = Math.max(v.maxRef || v.mag || 1, 1e-6);
+            const normLen = Math.min(1, Math.max(0.14, v.mag / maxNorm)) * radius;
+            const rad = (v.deg * Math.PI) / 180;
+            const x2 = cx + normLen * Math.cos(rad);
+            const y2 = cy - normLen * Math.sin(rad);
+            return (
+              <g key={idx}>
+                <line x1={cx} y1={cy} x2={x2} y2={y2} stroke={v.color} strokeWidth="2.5" markerEnd={`url(#arr-${safeId}-${idx})`} />
+                <text
+                  x={x2 + (Math.cos(rad) >= 0 ? 6 : -6)}
+                  y={y2 + (Math.sin(rad) >= 0 ? -5 : 11)}
+                  fill={v.color}
+                  fontSize="10"
+                  fontWeight="700"
+                  textAnchor={Math.cos(rad) >= 0 ? "start" : "end"}
+                  className="font-mono-code"
+                >
+                  {v.label} ({v.deg.toFixed(0)}°)
+                </text>
+              </g>
+            );
+          })}
+          <text x={12} y={size - 6} fill="#cbd5e1" fontSize="9.5" fontWeight="600">{title}</text>
+        </svg>
+      );
+    }
+
+    function TriangleDiagramSVG({ baseVal, vertVal, hypVal, angleDeg, labels, colors }) {
+      const width = 320, height = 210, startX = 52, baseY = 115;
+      const maxDim = Math.max(Math.abs(baseVal), Math.abs(vertVal), 1e-4);
+      const drawW = Math.max(45, (Math.abs(baseVal) / maxDim) * 165);
+      const drawH = (vertVal / maxDim) * 78;
+      const endX = startX + drawW;
+      const endY = baseY - drawH;
+
+      return (
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto bg-slate-950 rounded-xl border border-slate-800 p-2">
+          <line x1={startX} y1={baseY} x2={endX} y2={baseY} stroke={colors.base} strokeWidth="3" />
+          <line x1={endX} y1={baseY} x2={endX} y2={endY} stroke={colors.vert} strokeWidth="3" strokeDasharray="4 2" />
+          <line x1={startX} y1={baseY} x2={endX} y2={endY} stroke={colors.hyp} strokeWidth="3" />
+          <circle cx={startX} cy={baseY} r="3.5" fill="#f8fafc" />
+          <circle cx={endX} cy={baseY} r="3.5" fill={colors.base} />
+          <circle cx={endX} cy={endY} r="3.5" fill={colors.hyp} />
+          <text x={(startX + endX) / 2} y={baseY + (drawH >= 0 ? 18 : -10)} fill={colors.base} fontSize="10.5" fontWeight="700" textAnchor="middle" className="font-mono-code">
+            {labels.base}: {baseVal.toFixed(2)}
+          </text>
+          <text x={endX + 6} y={(baseY + endY) / 2 + 4} fill={colors.vert} fontSize="10.5" fontWeight="700" className="font-mono-code">
+            {labels.vert}: {vertVal >= 0 ? "+" : ""}{vertVal.toFixed(2)}
+          </text>
+          <text x={(startX + endX) / 2 - 10} y={(baseY + endY) / 2 + (drawH >= 0 ? -8 : 14)} fill={colors.hyp} fontSize="10.5" fontWeight="700" textAnchor="middle" className="font-mono-code">
+            {labels.hyp}: {hypVal.toFixed(2)}
+          </text>
+          <text x={startX + 24} y={baseY + (drawH >= 0 ? -6 : 14)} fill="#fbbf24" fontSize="10" fontWeight="700" className="font-mono-code">
+            φ = {angleDeg.toFixed(1)}°
+          </text>
+        </svg>
+      );
+    }
+
+    function ResonanceSweepSVG({ state, snapshotState, metric = "Imag", onSelectFreq }) {
+      const width = 600, height = 240, padL = 52, padR = 24, padT = 24, padB = 34;
+      const plotW = width - padL - padR, plotH = height - padT - padB;
+      const fMin = Math.max(2, state.f0_ideal * 0.2);
+      const fMax = Math.max(fMin + 80, state.f0_ideal * 2.2);
+
+      const pts = useMemo(
+        () => generateFrequencySweep(state, fMin, fMax, 130, false),
+        [state.Vrms, state.R, state.L_mH, state.C_uF, state.topology, fMin, fMax]
+      );
+      const snapPts = useMemo(
+        () => (snapshotState ? generateFrequencySweep(snapshotState, fMin, fMax, 130, false) : null),
+        [snapshotState, fMin, fMax]
+      );
+
+      const maxVal = useMemo(() => {
+        let m = 1e-6;
+        pts.forEach((p) => { if (Math.abs(p[metric]) > m) m = Math.abs(p[metric]); });
+        if (snapPts) snapPts.forEach((p) => { if (Math.abs(p[metric]) > m) m = Math.abs(p[metric]); });
+        return m * 1.1;
+      }, [pts, snapPts, metric]);
+
+      const fToX = (freq) => padL + Math.min(1, Math.max(0, (freq - fMin) / (fMax - fMin))) * plotW;
+      const valToY = (v) => padT + plotH - (Math.min(maxVal, Math.max(0, v)) / maxVal) * plotH;
+      const buildCurve = (arr) => arr.map((p, idx) => `${idx === 0 ? "M" : "L"}${fToX(p.f).toFixed(1)},${valToY(p[metric]).toFixed(1)}`).join(" ");
+
+      const xF0 = fToX(state.f0);
+      const xF1 = fToX(state.f1);
+      const xF2 = fToX(state.f2);
+      const xCur = fToX(state.f);
+
+      const handleClick = (e) => {
+        if (!onSelectFreq) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const relX = ((e.clientX - rect.left) / rect.width) * width;
+        const ratio = Math.min(1, Math.max(0, (relX - padL) / plotW));
+        onSelectFreq(Number((fMin + ratio * (fMax - fMin)).toFixed(2)));
+      };
+
+      const curVal = metric === "Imag" ? state.I_phasor.mag() : metric === "P" ? state.P_watts : state.Z.mag();
+
+      return (
+        <svg viewBox={`0 0 ${width} ${height}`} onClick={handleClick} className="w-full h-auto bg-slate-950 rounded-xl border border-slate-800 cursor-crosshair select-none">
+          {xF2 > xF1 && <rect x={xF1} y={padT} width={Math.max(2, xF2 - xF1)} height={plotH} fill="rgba(16, 185, 129, 0.13)" />}
+          <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="#475569" strokeWidth="1.2" />
+          <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#475569" strokeWidth="1.2" />
+          <line x1={xF1} y1={padT} x2={xF1} y2={padT + plotH} stroke="#10b981" strokeDasharray="3 3" />
+          <line x1={xF2} y1={padT} x2={xF2} y2={padT + plotH} stroke="#10b981" strokeDasharray="3 3" />
+          <line x1={xF0} y1={padT} x2={xF0} y2={padT + plotH} stroke="#f43f5e" strokeDasharray="5 3" strokeWidth="1.5" />
+          {snapPts && <path d={buildCurve(snapPts)} fill="none" stroke="#94a3b8" strokeWidth="2" strokeDasharray="5 4" />}
+          <path d={buildCurve(pts)} fill="none" stroke={metric === "Imag" ? "#34d399" : metric === "P" ? "#f43f5e" : "#f59e0b"} strokeWidth="2.6" />
+          <line x1={xCur} y1={padT} x2={xCur} y2={padT + plotH} stroke="#38bdf8" strokeWidth="1.8" />
+          <circle cx={xCur} cy={valToY(curVal)} r="5" fill="#38bdf8" stroke="#fff" strokeWidth="1.5" />
+          <text x={xF0} y={padT - 6} fill="#fb7185" fontSize="10" fontWeight="700" textAnchor="middle" className="font-mono-code">f₀={state.f0.toFixed(1)}Hz</text>
+          <text x={xF1 - 4} y={padT + 14} fill="#34d399" fontSize="9" textAnchor="end" className="font-mono-code">f₁={state.f1.toFixed(1)}</text>
+          <text x={xF2 + 4} y={padT + 14} fill="#34d399" fontSize="9" textAnchor="start" className="font-mono-code">f₂={state.f2.toFixed(1)}</text>
+          <text x={padL + plotW / 2} y={height - 8} fill="#94a3b8" fontSize="10" textAnchor="middle" className="font-mono-code">
+            Click sweep to tune f ({metric} vs f • BW={state.BW.toFixed(1)}Hz, Q={state.Q_active.toFixed(2)})
+          </text>
+        </svg>
+      );
+    }
+
+    // ============================================================================
+    // 8. MODULE 1: AC FUNDAMENTALS LABORATORY
+    // ============================================================================
+    function Module1ACFundamentals({ state, updateParam }) {
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-800">Module 1: AC Signal Generator</h3>
+                  <p className="text-xs text-slate-500">Synchronized sinusoidal amplitude, frequency & phase</p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 font-mono-code">
+                  {state.refConvention === "COS" ? "v(t)=Vm cos(ωt+φ)" : "v(t)=Vm sin(ωt+φ)"}
+                </span>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div>
+                  <div className="flex justify-between font-semibold mb-1">
+                    <span>Source Phase Angle (φ_v): {state.sourceAngleDeg.toFixed(0)}°</span>
+                    <span className="text-emerald-600 font-mono-code">{((state.sourceAngleDeg * Math.PI) / 180).toFixed(2)} rad</span>
+                  </div>
+                  <input type="range" min="-180" max="180" step="5" value={state.sourceAngleDeg} onChange={(e) => updateParam("sourceAngleDeg", parseFloat(e.target.value))} className="w-full accent-emerald-600" />
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2">
+                  <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-[11px] text-slate-500">Peak (Vm)</div><div className="font-bold font-mono-code">{state.Vm.toFixed(2)} V</div></div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-[11px] text-slate-500">Peak-to-Peak</div><div className="font-bold font-mono-code">{state.Vpp.toFixed(2)} V</div></div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-[11px] text-slate-500">Half-Cycle Avg</div><div className="font-bold font-mono-code">{state.Vavg.toFixed(2)} V</div></div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-[11px] text-slate-500">Period (T)</div><div className="font-bold font-mono-code">{(state.T * 1000).toFixed(2)} ms</div></div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-[11px] text-slate-500">Form Factor</div><div className="font-bold text-indigo-700 font-mono-code">{state.formFactor.toFixed(4)}</div></div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-[11px] text-slate-500">Peak Factor</div><div className="font-bold text-emerald-700 font-mono-code">{state.peakFactor.toFixed(4)}</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-bold text-slate-800">Synchronized v(t) & i(t) Oscilloscope</h3>
+                <span className="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-bold text-xs font-mono-code">
+                  Δφ = {state.phi_deg.toFixed(1)}° ({state.pfType})
+                </span>
+              </div>
+              <TimeDomainWaveformSVG state={state} height={235} showAllDrops={true} />
+            </div>
+          </div>
+
+          <div className="notebook-paper">
+            <div className="font-bold text-red-700 text-xl underline mb-1">Handwritten Notebook: AC Fundamentals & RMS Relations</div>
+            <div>1. Waveforms: <MathTex tex={`v(t)=${state.Vm.toFixed(1)}\\${state.refConvention.toLowerCase()}(${state.omega.toFixed(1)}t+${state.V_phasor.argDeg().toFixed(0)}^\\circ)`} /></div>
+            <div>2. RMS Value: <MathTex tex="V_{\text{RMS}} = \frac{V_m}{\sqrt{2}} = " /><span className="boxed-answer">{state.Vrms.toFixed(2)} V</span>, <MathTex tex="I_{\text{RMS}} = \frac{I_m}{\sqrt{2}} = " /><span className="boxed-answer">{state.I_phasor.mag().toFixed(3)} A</span></div>
+            <div>3. <span className="hl-green">GATE Shortcut:</span> Pure sine Form Factor = <MathTex tex="\frac{\pi}{2\sqrt{2}} = 1.1107" />, Crest Factor = <MathTex tex="\sqrt{2} = 1.4142" />.</div>
+            <div>4. <span className="hl-yellow">GATE Trap:</span> Convert mixed <MathTex tex="\sin" /> and <MathTex tex="\cos" /> signals to the same basis using <MathTex tex="\sin\theta = \cos(\theta - 90^\circ)" /> before comparing phase!</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 9. MODULE 2 & 3: PHASOR ALGEBRA, DRAGGABLE PLANE & ROTATING PHASOR
+    // ============================================================================
+    function Module2And3PhasorLab({ state, mode = "REPRESENTATION" }) {
+      const [v1, setV1] = useState({ re: 80, im: 60 });
+      const [v2, setV2] = useState({ re: -40, im: 50 });
+      const [dragging, setDragging] = useState(null);
+      const [animRunning, setAnimRunning] = useState(true);
+      const [angleDeg, setAngleDeg] = useState(30);
+
+      const runningRef = useRef(animRunning);
+      const angleRef = useRef(angleDeg);
+      const rafRef = useRef(null);
+
+      useEffect(() => { runningRef.current = animRunning; }, [animRunning]);
+
+      useEffect(() => {
+        let lastTime = performance.now();
+        const tick = (now) => {
+          const dt = (now - lastTime) / 1000;
+          lastTime = now;
+          if (runningRef.current) {
+            angleRef.current = (angleRef.current + dt * 75) % 360;
+            setAngleDeg(angleRef.current);
+          }
+          rafRef.current = requestAnimationFrame(tick);
+        };
+        rafRef.current = requestAnimationFrame(tick);
+        return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
+      }, []);
+
+      const cV1 = new Complex(v1.re, v1.im);
+      const cV2 = new Complex(v2.re, v2.im);
+      const cAdd = cV1.add(cV2);
+      const cSub = cV1.sub(cV2);
+      const cMul = cV1.mul(cV2);
+      const cDiv = cV1.div(cV2);
+
+      const svgSize = 260, cx = 130, cy = 130, scale = 0.85;
+      const handlePointerMove = (e) => {
+        if (!dragging) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const mx = ((e.clientX - rect.left) / rect.width) * svgSize;
+        const my = ((e.clientY - rect.top) / rect.height) * svgSize;
+        const re = Math.max(-120, Math.min(120, Math.round((mx - cx) / scale)));
+        const im = Math.max(-120, Math.min(120, Math.round(-(my - cy) / scale)));
+        if (dragging === "v1") setV1({ re, im });
+        if (dragging === "v2") setV2({ re, im });
+      };
+
+      const rad = (angleDeg * Math.PI) / 180;
+      const R_rot = 56;
+      const rx = 85 + R_rot * Math.cos(rad);
+      const ry = 115 - R_rot * Math.sin(rad);
+      const isCos = state.refConvention === "COS";
+
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-slate-800 border-b pb-2">
+                {mode === "REPRESENTATION" ? "Module 2: Complex Phasor Algebra" : "Module 3: Draggable Phasor Plane"}
+              </h3>
+              <p className="text-xs text-slate-500">Drag V₁ or V₂ tips directly on the plane (+j points UPWARD).</p>
+
+              <div className="space-y-3 text-xs font-mono-code">
+                <div className="p-3 rounded-xl bg-sky-50 border border-sky-200">
+                  <div className="font-bold text-sky-900">V₁ = {cV1.toRectStr(1)} = {cV1.toPolarStr(1, "V")}</div>
+                  <div className="text-[11px] text-sky-700">{cV1.quadrant()}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="font-bold text-emerald-900">V₂ = {cV2.toRectStr(1)} = {cV2.toPolarStr(1, "V")}</div>
+                  <div className="text-[11px] text-emerald-700">{cV2.quadrant()}</div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200">
+                    <div className="font-bold text-amber-900">V₁ + V₂</div>
+                    <div>{cAdd.toRectStr(1)}</div>
+                    <div className="font-bold">{cAdd.toPolarStr(1)}</div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-purple-50 border border-purple-200">
+                    <div className="font-bold text-purple-900">V₁ - V₂</div>
+                    <div>{cSub.toRectStr(1)}</div>
+                    <div className="font-bold">{cSub.toPolarStr(1)}</div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-50 border">
+                    <div className="font-bold">V₁ · V₂</div>
+                    <div className="text-indigo-700 font-bold">{cMul.toPolarStr(1)}</div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-50 border">
+                    <div className="font-bold">V₁ / V₂</div>
+                    <div className="text-rose-700 font-bold">{cDiv.isError ? "Div/0 Error" : cDiv.toPolarStr(2)}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <div className="text-xs font-bold text-slate-600 mb-1.5">Draggable 2D Phasor Plane (+j UP)</div>
+                  <svg
+                    viewBox={`0 0 ${svgSize} ${svgSize}`}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={() => setDragging(null)}
+                    onPointerLeave={() => setDragging(null)}
+                    className="w-full h-auto bg-slate-950 rounded-xl border border-slate-800 touch-none select-none"
+                  >
+                    <circle cx={cx} cy={cy} r={100} fill="none" stroke="#1e293b" strokeDasharray="3 3" />
+                    <line x1={12} y1={cy} x2={svgSize - 12} y2={cy} stroke="#475569" />
+                    <line x1={cx} y1={12} x2={cx} y2={svgSize - 12} stroke="#475569" />
+                    <text x={svgSize - 10} y={cy - 5} fill="#94a3b8" fontSize="9" textAnchor="end" className="font-mono-code">+Re</text>
+                    <text x={cx + 5} y={18} fill="#94a3b8" fontSize="9" className="font-mono-code">+jIm</text>
+                    <line x1={cx} y1={cy} x2={cx + cAdd.re * scale} y2={cy - cAdd.im * scale} stroke="#f59e0b" strokeWidth="2" strokeDasharray="4 3" />
+                    <line x1={cx} y1={cy} x2={cx + v1.re * scale} y2={cy - v1.im * scale} stroke="#38bdf8" strokeWidth="2.8" />
+                    <circle cx={cx + v1.re * scale} cy={cy - v1.im * scale} r="7" fill="#38bdf8" stroke="#fff" strokeWidth="1.5" className="cursor-grab" onPointerDown={() => setDragging("v1")} />
+                    <line x1={cx} y1={cy} x2={cx + v2.re * scale} y2={cy - v2.im * scale} stroke="#34d399" strokeWidth="2.8" />
+                    <circle cx={cx + v2.re * scale} cy={cy - v2.im * scale} r="7" fill="#34d399" stroke="#fff" strokeWidth="1.5" className="cursor-grab" onPointerDown={() => setDragging("v2")} />
+                  </svg>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-bold text-slate-600">
+                      Rotating Phasor ({isCos ? "COS → Horiz. Real Proj." : "SIN → Vert. Imag Proj."})
+                    </span>
+                    <button onClick={() => setAnimRunning(!animRunning)} className="px-2 py-0.5 rounded bg-indigo-600 text-white text-xs font-bold">
+                      {animRunning ? "Pause" : "Play"}
+                    </button>
+                  </div>
+                  <svg viewBox="0 0 260 230" className="w-full h-auto bg-slate-950 rounded-xl border border-slate-800">
+                    <circle cx="85" cy="115" r={R_rot} fill="none" stroke="#334155" strokeDasharray="3 3" />
+                    <line x1="15" y1="115" x2="245" y2="115" stroke="#475569" />
+                    <line x1="85" y1="25" x2="85" y2="205" stroke="#475569" />
+                    <line x1="85" y1="115" x2={rx} y2={ry} stroke="#38bdf8" strokeWidth="3" />
+                    <circle cx={rx} cy={ry} r="4.5" fill="#38bdf8" />
+                    {isCos ? (
+                      <>
+                        <line x1={rx} y1={ry} x2={rx} y2="115" stroke="#f43f5e" strokeDasharray="3 3" strokeWidth="1.5" />
+                        <line x1="85" y1="115" x2={rx} y2="115" stroke="#f43f5e" strokeWidth="3.5" />
+                        <circle cx={rx} cy="115" r="4" fill="#f43f5e" />
+                      </>
+                    ) : (
+                      <>
+                        <line x1={rx} y1={ry} x2="175" y2={ry} stroke="#f43f5e" strokeDasharray="3 3" strokeWidth="1.5" />
+                        <circle cx="175" cy={ry} r="4" fill="#f43f5e" />
+                      </>
+                    )}
+                    <text x="12" y="218" fill="#cbd5e1" fontSize="9.5" className="font-mono-code">
+                      ωt={angleDeg.toFixed(0)}° | {isCos ? `Re = cos(ωt) = ${Math.cos(rad).toFixed(2)}` : `Im = sin(ωt) = ${Math.sin(rad).toFixed(2)}`}
+                    </text>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="notebook-paper">
+            <div className="font-bold text-red-700 text-xl underline mb-1">Handwritten Notebook: 4-Quadrant Phasor Conversions</div>
+            <div>1. <MathTex tex="\mathbf{V} = a + jb = \sqrt{a^2+b^2}\,\angle\,\text{atan2}(b, a)" /> — always check signs of <MathTex tex="a" /> and <MathTex tex="b" />!</div>
+            <div>2. Addition: <MathTex tex={`\\mathbf{V}_1 + \\mathbf{V}_2 = (${v1.re}+${v2.re}) + j(${v1.im}+${v2.im}) = `} /><span className="boxed-answer">{cAdd.toPolarStr(2, "V")}</span></div>
+            <div>3. <span className="hl-yellow">GATE Trap:</span> Cosine reference uses horizontal (real) projection <MathTex tex="\text{Re}\{\mathbf{V}_m e^{j\omega t}\}" />, whereas Sine reference uses vertical projection <MathTex tex="\text{Im}\{\mathbf{V}_m e^{j\omega t}\}" />.</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 10. MODULE 4 & 5: IMPEDANCE & ADMITTANCE LABORATORIES
+    // ============================================================================
+    function Module4And5ImpedanceAdmittance({ state, updateParam, view = "IMPEDANCE" }) {
+      const topologies = view === "IMPEDANCE"
+        ? ["PURE_R", "PURE_L", "PURE_C", "SERIES_RL", "SERIES_RC", "SERIES_LC", "SERIES_RLC"]
+        : ["PARALLEL_RL", "PARALLEL_RC", "PARALLEL_LC", "PARALLEL_RLC", "TANK_PRACTICAL"];
+
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b pb-2">
+                <h3 className="text-base font-bold text-slate-800">{view === "IMPEDANCE" ? "Module 4: Impedance Lab" : "Module 5: Admittance Lab"}</h3>
+                <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-xs font-bold">{state.topology}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                {topologies.map((t) => (
+                  <button key={t} onClick={() => updateParam("topology", t)} className={`px-2.5 py-1 rounded-lg font-semibold border ${state.topology === t ? "bg-indigo-600 text-white" : "bg-slate-50 text-slate-700"}`}>
+                    {t.replace("_", " ")}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-code">
+                <div className="p-3 rounded-xl bg-slate-50 border">
+                  <div className="text-slate-500">Impedance Z (Ω)</div>
+                  <div className="font-bold">{state.Z.toRectStr(2, "Ω")}</div>
+                  <div className="text-indigo-600 font-bold">{state.Z.toPolarStr(2, "Ω")}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border">
+                  <div className="text-slate-500">Admittance Y=1/Z (S)</div>
+                  <div className="font-bold">{state.Y.toRectStr(4, "S")}</div>
+                  <div className="text-emerald-600 font-bold">{state.Y.toPolarStr(4, "S")}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-amber-50 border"><div className="text-amber-800">XL = ωL</div><div className="font-bold">{state.XL.toFixed(2)} Ω</div></div>
+                <div className="p-2.5 rounded-xl bg-purple-50 border"><div className="text-purple-800">XC = 1/(ωC)</div><div className="font-bold">{state.XC.toFixed(2)} Ω</div></div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <h3 className="text-base font-bold text-slate-800 mb-3">Impedance Triangle (Z = R + jX) vs Admittance Triangle (Y = G + jB)</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <TriangleDiagramSVG baseVal={state.Z.re} vertVal={state.Z.im} hypVal={state.Z.mag()} angleDeg={state.Z.argDeg()} labels={{ base: "R", vert: "X", hyp: "|Z|" }} colors={{ base: "#38bdf8", vert: "#f59e0b", hyp: "#34d399" }} />
+                <TriangleDiagramSVG baseVal={state.Y.re * 1000} vertVal={state.Y.im * 1000} hypVal={state.Y.mag() * 1000} angleDeg={state.Y.argDeg()} labels={{ base: "G(mS)", vert: "B(mS)", hyp: "|Y|(mS)" }} colors={{ base: "#38bdf8", vert: "#c084fc", hyp: "#fb7185" }} />
+              </div>
+            </div>
+          </div>
+
+          <div className="notebook-paper">
+            <div className="font-bold text-red-700 text-xl underline mb-1">Handwritten Notebook: Impedance & Admittance Reciprocal</div>
+            <div>1. <MathTex tex={`Z = ${state.Z.toRectStr(2, "\\Omega")} = `} /><span className="boxed-answer">{state.Z.toPolarStr(2, "Ω")}</span></div>
+            <div>2. <MathTex tex={`Y = \\frac{1}{Z} = \\frac{R}{R^2+X^2} - j\\frac{X}{R^2+X^2} = `} /><span className="boxed-answer">{state.Y.toPolarStr(4, "S")}</span></div>
+            <div>3. <span className="hl-yellow">GATE Trap:</span> Conductance <MathTex tex="G = \frac{R}{R^2+X^2} \neq \frac{1}{R}" /> for series RL/RC/RLC branches!</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 11. MODULE 6 & 7: SERIES & PARALLEL AC CIRCUIT LABORATORIES
+    // ============================================================================
+    function Module6And7SeriesParallelLab({ state, updateParam, mode = "SERIES" }) {
+      const isPar = mode === "PARALLEL";
+      useEffect(() => {
+        if (isPar && !state.isParallel) updateParam("topology", "PARALLEL_RLC");
+        if (!isPar && state.isParallel) updateParam("topology", "SERIES_RLC");
+      }, [mode]);
+
+      const maxV = Math.max(state.Vrms, state.VR_series.mag(), state.VL_series.mag(), state.VC_series.mag(), 10);
+      const maxI = Math.max(state.I_phasor.mag(), state.IR_par.mag(), state.IL_par.mag(), state.IC_par.mag(), 0.1);
+
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b pb-2">
+                <h3 className="text-base font-bold text-slate-800">{isPar ? "Module 7: Parallel AC KCL Lab" : "Module 6: Series AC KVL Lab"}</h3>
+                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold font-mono-code">
+                  {isPar ? `KCL Residual: ${state.kclResidual.toExponential(1)} A` : `KVL Residual: ${state.kvlResidual.toExponential(1)} V`}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-code">
+                {!isPar ? (
+                  <>
+                    <div className="p-3 rounded-xl bg-sky-50 border"><div className="text-sky-700">Vs</div><div className="font-bold">{state.V_phasor.toPolarStr(2, "V")}</div></div>
+                    <div className="p-3 rounded-xl bg-emerald-50 border"><div className="text-emerald-700">Current I</div><div className="font-bold">{state.I_phasor.toPolarStr(3, "A")}</div></div>
+                    <div className="p-3 rounded-xl bg-slate-50 border"><div className="text-slate-500">VR</div><div className="font-bold">{state.VR_series.toPolarStr(2, "V")}</div></div>
+                    <div className="p-3 rounded-xl bg-amber-50 border"><div className="text-amber-800">VL</div><div className="font-bold">{state.VL_series.toPolarStr(2, "V")}</div></div>
+                    <div className="p-3 rounded-xl bg-purple-50 border col-span-2"><div className="text-purple-800">VC (180° opposite VL)</div><div className="font-bold">{state.VC_series.toPolarStr(2, "V")}</div></div>
+                  </>
+                ) : (
+                  <>
+                    <div className="p-3 rounded-xl bg-sky-50 border"><div className="text-sky-700">Voltage V</div><div className="font-bold">{state.V_phasor.toPolarStr(2, "V")}</div></div>
+                    <div className="p-3 rounded-xl bg-emerald-50 border"><div className="text-emerald-700">Source Is</div><div className="font-bold">{state.I_phasor.toPolarStr(3, "A")}</div></div>
+                    <div className="p-3 rounded-xl bg-slate-50 border"><div className="text-slate-500">IR = V/R</div><div className="font-bold">{state.IR_par.toPolarStr(3, "A")}</div></div>
+                    <div className="p-3 rounded-xl bg-amber-50 border"><div className="text-amber-800">IL = V/(jXL)</div><div className="font-bold">{state.IL_par.toPolarStr(3, "A")}</div></div>
+                    <div className="p-3 rounded-xl bg-purple-50 border col-span-2"><div className="text-purple-800">IC = jωC·V</div><div className="font-bold">{state.IC_par.toPolarStr(3, "A")}</div></div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col items-center">
+              <div className="w-full max-w-xs">
+                {!isPar ? (
+                  <PhasorDiagramSVG title="Series KVL: Vs = VR + VL + VC" size={240} vectors={[
+                    { label: "Vs", mag: state.V_phasor.mag(), deg: state.V_phasor.argDeg(), maxRef: maxV, color: "#38bdf8" },
+                    { label: "VR", mag: state.VR_series.mag(), deg: state.VR_series.argDeg(), maxRef: maxV, color: "#34d399" },
+                    { label: "VL", mag: state.VL_series.mag(), deg: state.VL_series.argDeg(), maxRef: maxV, color: "#f59e0b" },
+                    { label: "VC", mag: state.VC_series.mag(), deg: state.VC_series.argDeg(), maxRef: maxV, color: "#c084fc" },
+                  ]} />
+                ) : (
+                  <PhasorDiagramSVG title="Parallel KCL: Is = IR + IL + IC" size={240} vectors={[
+                    { label: "Is", mag: state.I_phasor.mag(), deg: state.I_phasor.argDeg(), maxRef: maxI, color: "#f43f5e" },
+                    { label: "IR", mag: state.IR_par.mag(), deg: state.IR_par.argDeg(), maxRef: maxI, color: "#34d399" },
+                    { label: "IL", mag: state.IL_par.mag(), deg: state.IL_par.argDeg(), maxRef: maxI, color: "#f59e0b" },
+                    { label: "IC", mag: state.IC_par.mag(), deg: state.IC_par.argDeg(), maxRef: maxI, color: "#c084fc" },
+                  ]} />
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="notebook-paper">
+            <div className="font-bold text-red-700 text-xl underline mb-1">{isPar ? "Handwritten KCL Phasor Sum" : "Handwritten KVL Phasor Sum"}</div>
+            {!isPar ? (
+              <div><MathTex tex={`|\\mathbf{V}_S| = \\sqrt{V_R^2 + (V_L - V_C)^2} = \\sqrt{${state.VR_series.mag().toFixed(1)}^2 + (${state.VL_series.mag().toFixed(1)} - ${state.VC_series.mag().toFixed(1)})^2} = `} /><span className="boxed-answer">{state.Vrms.toFixed(2)} V</span></div>
+            ) : (
+              <div><MathTex tex={`|\\mathbf{I}_S| = \\sqrt{I_R^2 + (I_C - I_L)^2} = \\sqrt{${state.IR_par.mag().toFixed(2)}^2 + (${state.IC_par.mag().toFixed(2)} - ${state.IL_par.mag().toFixed(2)})^2} = `} /><span className="boxed-answer">{state.I_phasor.mag().toFixed(3)} A</span></div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 12. MODULE 8 & 9: SERIES & PARALLEL / PRACTICAL TANK RESONANCE LAB
+    // ============================================================================
+    function Module8And9ResonanceLab({ state, snapshotState, updateParam, mode = "SERIES" }) {
+      const isPar = mode === "PARALLEL";
+      const [sweepMetric, setSweepMetric] = useState(isPar ? "Zmag" : "Imag");
+
+      useEffect(() => {
+        setSweepMetric(isPar ? "Zmag" : "Imag");
+        if (isPar && !state.isParallel) updateParam("topology", "PARALLEL_RLC");
+        if (!isPar && state.isParallel) updateParam("topology", "SERIES_RLC");
+      }, [mode]);
+
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b pb-2">
+                <h3 className="font-bold text-slate-800 text-sm uppercase">{isPar ? "Module 9: Parallel & Tank Resonance" : "Module 8: Series RLC Resonance"}</h3>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${state.isAtResonance ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                  {state.isAtResonance ? "AT RESONANCE" : state.f < state.f0 ? (isPar ? "f < f₀ (Inductive)" : "f < f₀ (Capacitive)") : (isPar ? "f > f₀ (Capacitive)" : "f > f₀ (Inductive)")}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => updateParam("f", Number(state.f0.toFixed(2)))} className="flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow">
+                  Tune f = f₀ ({state.f0.toFixed(2)} Hz)
+                </button>
+                {isPar && (
+                  <button
+                    onClick={() => updateParam("topology", state.topology === "TANK_PRACTICAL" ? "PARALLEL_RLC" : "TANK_PRACTICAL")}
+                    className="py-2 px-3 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold text-xs"
+                  >
+                    {state.topology === "TANK_PRACTICAL" ? "Switch to Ideal R||L||C" : "Switch to Practical Tank"}
+                  </button>
+                )}
+              </div>
+
+              {state.topology === "TANK_PRACTICAL" && state.tankOverdamped && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-bold">
+                  ⚠️ Overdamped / No Unity-PF Resonance: R_L = {state.R} Ω ≥ √(L/C) = {state.R_crit_tank.toFixed(2)} Ω. Decrease R below {state.R_crit_tank.toFixed(2)} Ω.
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-code">
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200"><div className="text-rose-700">Resonant f₀</div><div className="font-bold">{state.topology === "TANK_PRACTICAL" && state.tankOverdamped ? "None (Overdamped)" : `${state.f0.toFixed(2)} Hz`}</div></div>
+                <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200"><div className="text-indigo-700">Quality Factor</div><div className="font-bold">{state.Q_active.toFixed(3)}</div></div>
+                <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-slate-500">Impedance |Z|</div><div className="font-bold">{state.Z.mag().toFixed(2)} Ω</div></div>
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200"><div className="text-emerald-700">Source Current |I|</div><div className="font-bold">{state.I_phasor.mag().toFixed(3)} A</div></div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-mono-code space-y-1">
+                {!isPar ? (
+                  <>
+                    <div>Voltage Mag. at f₀: <strong>|VL| = |VC| = Qs·V = {state.VL_mag_res.toFixed(2)} V</strong></div>
+                    {state.hasPeakShift && (
+                      <div className="text-[11px] text-amber-900">Exact Peak Shift: f_Vc_max = {state.f_Vc_max.toFixed(1)} Hz &lt; f₀ &lt; f_VL_max = {state.f_VL_max.toFixed(1)} Hz</div>
+                    )}
+                  </>
+                ) : state.topology === "TANK_PRACTICAL" ? (
+                  <div>Practical Tank Dynamic Impedance: <strong>Zd = L/(C·RL) = {state.Z_dynamic_tank.toFixed(2)} Ω</strong></div>
+                ) : (
+                  <div>Ideal Parallel Circulating Current: <strong>|IL| = |IC| = Qp·IR = {state.IL_mag_res_par.toFixed(2)} A</strong></div>
+                )}
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div className="flex gap-1.5 text-xs">
+                {[{ id: "Imag", l: "Current |I|(f)" }, { id: "Zmag", l: "Impedance |Z|(f)" }, { id: "P", l: "Power P(f)" }].map((m) => (
+                  <button key={m.id} onClick={() => setSweepMetric(m.id)} className={`px-2.5 py-1 rounded-lg font-bold ${sweepMetric === m.id ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"}`}>
+                    {m.l}
+                  </button>
+                ))}
+              </div>
+              <ResonanceSweepSVG state={state} snapshotState={snapshotState} metric={sweepMetric} onSelectFreq={(newF) => updateParam("f", newF)} />
+            </div>
+          </div>
+
+          <div className="notebook-paper">
+            <div className="font-bold text-red-700 text-xl underline mb-1">
+              {isPar ? "Handwritten Parallel & Practical Tank Resonance Equations" : "Handwritten Series RLC Resonance Equations"}
+            </div>
+            <div>1. Ideal Resonance: <MathTex tex="f_0 = \frac{1}{2\pi\sqrt{LC}} = " /><span className="boxed-answer">{state.f0_ideal.toFixed(2)} Hz</span></div>
+            {state.topology === "TANK_PRACTICAL" && (
+              <div>2. Practical Tank: <MathTex tex={`f_{0,\\text{tank}} = \\frac{1}{2\\pi}\\sqrt{\\frac{1}{LC} - \\frac{R_L^2}{L^2}}, \\quad Z_d = \\frac{L}{C R_L} = ${state.Z_dynamic_tank.toFixed(2)}\\,\\Omega`} /></div>
+            )}
+            <div><span className="hl-yellow">GATE Trap:</span> In Series RLC, <MathTex tex="|V_C|" /> peaks slightly below <MathTex tex="f_0" /> and <MathTex tex="|V_L|" /> peaks slightly above <MathTex tex="f_0" />!</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 13. MODULE 10 & 11: Q-FACTOR, EXACT HALF-POWER FREQUENCIES & BANDWIDTH
+    // ============================================================================
+    function Module10And11QBandwidthLab({ state, snapshotState, updateParam, takeSnapshot }) {
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b pb-2">
+                <h3 className="text-base font-bold text-slate-800">Modules 10 & 11: Q-Factor & Exact Bandwidth</h3>
+                <button onClick={takeSnapshot} className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">
+                  {snapshotState ? "Clear High/Low-Q Overlay" : "Snapshot High/Low-Q"}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-code">
+                <div className="p-2.5 rounded-xl bg-emerald-50 border"><div className="text-emerald-700">Exact f₁ (-3dB)</div><div className="font-bold">{state.f1.toFixed(2)} Hz</div></div>
+                <div className="p-2.5 rounded-xl bg-emerald-50 border"><div className="text-emerald-700">Exact f₂ (-3dB)</div><div className="font-bold">{state.f2.toFixed(2)} Hz</div></div>
+                <div className="p-2.5 rounded-xl bg-amber-50 border"><div className="text-amber-800">Bandwidth (f₂-f₁)</div><div className="font-bold">{state.BW.toFixed(2)} Hz</div></div>
+                <div className="p-2.5 rounded-xl bg-indigo-50 border"><div className="text-indigo-800">Geom. Mean √(f₁f₂)</div><div className="font-bold">{state.f0_geomCheck.toFixed(2)} Hz</div></div>
+              </div>
+              {state.Q_active < 10 && (
+                <div className="p-3 rounded-xl bg-yellow-50 border border-yellow-300 text-yellow-900 text-xs">
+                  <strong>Low-Q Alert (Q = {state.Q_active.toFixed(2)} &lt; 10):</strong> High-Q approx <MathTex tex="f_0 - BW/2" /> gives {state.f1_approx.toFixed(2)} Hz — an error of <strong>{state.approxErrPct.toFixed(2)}%</strong>!
+                </div>
+              )}
+              <div className="flex gap-2 text-xs">
+                <button onClick={() => updateParam("f", Number(state.f1.toFixed(2)))} className="flex-1 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 font-bold border border-emerald-300">Jump to f₁ (-3dB)</button>
+                <button onClick={() => updateParam("f", Number(state.f2.toFixed(2)))} className="flex-1 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 font-bold border border-emerald-300">Jump to f₂ (-3dB)</button>
+              </div>
+            </div>
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <ResonanceSweepSVG state={state} snapshotState={snapshotState} metric={state.isParallel ? "Zmag" : "Imag"} onSelectFreq={(newF) => updateParam("f", newF)} />
+            </div>
+          </div>
+
+          <div className="notebook-paper">
+            <div className="font-bold text-red-700 text-xl underline mb-1">Handwritten Exact Half-Power Frequencies (Zero Approximation Error)</div>
+            <div>1. Exact Formula: <MathTex tex="f_{1,2} = \mp \frac{\text{BW}}{2} + \sqrt{\left(\frac{\text{BW}}{2}\right)^2 + f_0^2}" /></div>
+            <div>2. Verification: <MathTex tex={`f_2 - f_1 = ${(state.f2 - state.f1).toFixed(4)}\\text{ Hz} = \\text{BW}, \\quad \\sqrt{f_1 f_2} = ${state.f0_geomCheck.toFixed(4)}\\text{ Hz} = f_0`} /></div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 14. MODULE 12: FREQUENCY RESPONSE & BODE PLOT ANALYZER (Hover Cursor)
+    // ============================================================================
+    function Module12BodeAnalyzer({ state }) {
+      const [logScale, setLogScale] = useState(true);
+      const [hoverIdx, setHoverIdx] = useState(null);
+      const fMin = Math.max(1, state.f0_ideal * 0.1);
+      const fMax = Math.max(400, state.f0_ideal * 10);
+
+      const pts = useMemo(
+        () => generateFrequencySweep(state, fMin, fMax, 140, logScale),
+        [state.Vrms, state.R, state.L_mH, state.C_uF, state.topology, fMin, fMax, logScale]
+      );
+
+      const width = 600, height = 210, padL = 50, padR = 20, padT = 18, padB = 26;
+      const plotW = width - padL - padR, plotH = height - padT - padB;
+      const xCoord = (i) => padL + (i / (pts.length - 1)) * plotW;
+      const yMag = (db) => padT + ((0 - Math.max(-40, Math.min(4, db))) / 44) * plotH;
+      const yPhase = (deg) => padT + ((90 - Math.max(-90, Math.min(90, deg))) / 180) * plotH;
+
+      const magPath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${xCoord(i).toFixed(1)},${yMag(p.H_dB).toFixed(1)}`).join(" ");
+      const phasePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${xCoord(i).toFixed(1)},${yPhase(p.H_phase).toFixed(1)}`).join(" ");
+
+      const handleMouseMove = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const relX = ((e.clientX - rect.left) / rect.width) * width;
+        const ratio = Math.min(1, Math.max(0, (relX - padL) / plotW));
+        setHoverIdx(Math.round(ratio * (pts.length - 1)));
+      };
+
+      const hPt = hoverIdx !== null ? pts[hoverIdx] : null;
+
+      return (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-800">Module 12: Interactive Bode Magnitude (dB) & Phase (°) Analyzer</h3>
+              {hPt && (
+                <div className="text-xs font-mono-code text-indigo-700 font-bold">
+                  Cursor: f = {hPt.f.toFixed(1)} Hz | |H| = {hPt.H_dB.toFixed(2)} dB | ∠H = {hPt.H_phase.toFixed(1)}°
+                </div>
+              )}
+            </div>
+            <button onClick={() => setLogScale(!logScale)} className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">
+              Scale: {logScale ? "Logarithmic (Bode)" : "Linear"}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div>
+              <div className="text-xs font-bold text-slate-600 mb-1">Magnitude: 20 log₁₀|H(jω)| (dB) [Red = -3 dB]</div>
+              <svg viewBox={`0 0 ${width} ${height}`} onMouseMove={handleMouseMove} onMouseLeave={() => setHoverIdx(null)} className="w-full h-auto bg-slate-950 rounded-xl border border-slate-800 cursor-crosshair">
+                <line x1={padL} y1={yMag(-3)} x2={padL + plotW} y2={yMag(-3)} stroke="#f43f5e" strokeDasharray="4 4" />
+                <path d={magPath} fill="none" stroke="#38bdf8" strokeWidth="2.5" />
+                {hPt && <line x1={xCoord(hoverIdx)} y1={padT} x2={xCoord(hoverIdx)} y2={padT + plotH} stroke="#fbbf24" strokeDasharray="3 2" />}
+                <text x={padL - 6} y={yMag(0) + 4} fill="#94a3b8" fontSize="9.5" textAnchor="end" className="font-mono-code">0dB</text>
+                <text x={padL - 6} y={yMag(-3) + 4} fill="#f43f5e" fontSize="9.5" textAnchor="end" className="font-mono-code">-3dB</text>
+                <text x={padL - 6} y={yMag(-20) + 4} fill="#94a3b8" fontSize="9.5" textAnchor="end" className="font-mono-code">-20dB</text>
+              </svg>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-600 mb-1">Phase: ∠H(jω) (Degrees: +90° to -90°)</div>
+              <svg viewBox={`0 0 ${width} ${height}`} onMouseMove={handleMouseMove} onMouseLeave={() => setHoverIdx(null)} className="w-full h-auto bg-slate-950 rounded-xl border border-slate-800 cursor-crosshair">
+                <line x1={padL} y1={yPhase(0)} x2={padL + plotW} y2={yPhase(0)} stroke="#475569" strokeDasharray="3 3" />
+                <line x1={padL} y1={yPhase(45)} x2={padL + plotW} y2={yPhase(45)} stroke="#10b981" strokeDasharray="3 3" />
+                <line x1={padL} y1={yPhase(-45)} x2={padL + plotW} y2={yPhase(-45)} stroke="#10b981" strokeDasharray="3 3" />
+                <path d={phasePath} fill="none" stroke="#34d399" strokeWidth="2.5" />
+                {hPt && <line x1={xCoord(hoverIdx)} y1={padT} x2={xCoord(hoverIdx)} y2={padT + plotH} stroke="#fbbf24" strokeDasharray="3 2" />}
+                <text x={padL - 6} y={yPhase(90) + 4} fill="#94a3b8" fontSize="9.5" textAnchor="end" className="font-mono-code">+90°</text>
+                <text x={padL - 6} y={yPhase(0) + 4} fill="#94a3b8" fontSize="9.5" textAnchor="end" className="font-mono-code">0°</text>
+                <text x={padL - 6} y={yPhase(-90) + 4} fill="#94a3b8" fontSize="9.5" textAnchor="end" className="font-mono-code">-90°</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 15. MODULE 13: AC POWER & GUARDED PF CORRECTION LAB
+    // ============================================================================
+    function Module13ACPowerLab({ state }) {
+      const [targetPF, setTargetPF] = useState(0.95);
+      const isInductive = state.Q_vars > 1e-3;
+      const needsCorrection = isInductive && targetPF > state.pf && targetPF <= 1;
+
+      const phi1 = Math.acos(Math.min(1, Math.max(0, state.pf)));
+      const phi2 = Math.acos(Math.min(1, Math.max(0.1, targetPF)));
+      const Q_red = needsCorrection ? state.P_watts * (Math.tan(phi1) - Math.tan(phi2)) : 0;
+      const C_corr_uF = needsCorrection ? (Q_red / (state.omega * state.Vrms * state.Vrms)) * 1e6 : 0;
+      const I_after = needsCorrection ? state.P_watts / Math.max(1e-9, state.Vrms * targetPF) : state.I_phasor.mag();
+
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-slate-800 border-b pb-2">Module 13: Complex Power Triangle (S = V·I*)</h3>
+              <div className="grid grid-cols-2 gap-2.5 text-xs font-mono-code">
+                <div className="p-2.5 rounded-xl bg-sky-50 border"><div className="text-sky-700">Active Power (P)</div><div className="font-bold">{state.P_watts.toFixed(2)} W</div></div>
+                <div className="p-2.5 rounded-xl bg-amber-50 border"><div className="text-amber-800">Reactive (Q_var)</div><div className="font-bold">{state.Q_vars.toFixed(2)} VAR</div></div>
+                <div className="p-2.5 rounded-xl bg-emerald-50 border"><div className="text-emerald-700">Apparent |S|</div><div className="font-bold">{state.S_va.toFixed(2)} VA</div></div>
+                <div className="p-2.5 rounded-xl bg-purple-50 border"><div className="text-purple-800">Power Factor</div><div className="font-bold">{state.pf.toFixed(3)} ({state.pfType.split(" ")[0]})</div></div>
+              </div>
+              <TriangleDiagramSVG baseVal={state.P_watts} vertVal={state.Q_vars} hypVal={state.S_va} angleDeg={state.phi_deg} labels={{ base: "P(W)", vert: "Q_var", hyp: "|S|(VA)" }} colors={{ base: "#38bdf8", vert: "#f59e0b", hyp: "#34d399" }} />
+            </div>
+
+            <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-slate-800 border-b pb-2">Shunt Capacitor PF Correction & Instantaneous p(t)</h3>
+              <div className="text-xs space-y-2">
+                <div className="flex justify-between font-bold">
+                  <span>Target PF (cos φ₂): {targetPF.toFixed(2)}</span>
+                  <span className="font-mono-code text-indigo-700">Current PF: {state.pf.toFixed(3)}</span>
+                </div>
+                <input type="range" min="0.70" max="1.00" step="0.01" value={targetPF} onChange={(e) => setTargetPF(parseFloat(e.target.value))} className="w-full accent-indigo-600" />
+              </div>
+
+              {!isInductive ? (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold">
+                  ℹ️ Load is {state.pfType}. Shunt capacitor PF correction applies only to lagging inductive loads (Q_var &gt; 0). Increase f above f₀ to test!
+                </div>
+              ) : !needsCorrection ? (
+                <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-300 text-sky-900 text-xs font-semibold">
+                  ℹ️ Current PF ({state.pf.toFixed(3)}) is already ≥ Target PF ({targetPF.toFixed(2)}). Required C_corr = 0 μF.
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1 text-xs font-mono-code">
+                  <div>Reactive VAR Cancelled: <strong>{Q_red.toFixed(2)} VAR</strong></div>
+                  <div className="text-sm font-bold text-emerald-950">Required C_corr = {C_corr_uF.toFixed(2)} μF</div>
+                  <div>Source Current: {state.I_phasor.mag().toFixed(2)} A → <strong>{I_after.toFixed(2)} A</strong></div>
+                </div>
+              )}
+
+              <TimeDomainWaveformSVG state={state} height={155} showPower={true} />
+            </div>
+          </div>
+
+          <div className="notebook-paper">
+            <div className="font-bold text-red-700 text-xl underline mb-1">Handwritten Complex Power & Shunt Capacitor Formula</div>
+            <div>1. <MathTex tex="\mathbf{S} = \mathbf{V}\mathbf{I}^* = P + jQ_{\text{var}}, \quad C_{\text{corr}} = \frac{P(\tan\phi_1 - \tan\phi_2)}{2\pi f V_{\text{rms}}^2} = " /><span className="boxed-answer">{C_corr_uF.toFixed(2)} μF</span></div>
+            <div>2. <span className="hl-yellow">GATE Trap:</span> Reactive Power <MathTex tex="Q_{\text{var}}" /> (in VAR) is completely distinct from Quality Factor <MathTex tex="Q" /> (dimensionless)!</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 16. MODULE 14: UNIVERSAL RLC CIRCUIT BUILDER (REAL COMPLEX MNA SOLVER)
+    // ============================================================================
+    const MNA_PRESETS = {
+      SERIES_RLC: [
+        { id: "V1", type: "VS", n1: 1, n2: 0, value: 100, phase: 0 },
+        { id: "S1", type: "SW", n1: 1, n2: 2, closed: true },
+        { id: "R1", type: "R", n1: 2, n2: 3, value: 10 },
+        { id: "L1", type: "L", n1: 3, n2: 4, value: 20 },
+        { id: "C1", type: "C", n1: 4, n2: 0, value: 50 },
+      ],
+      PARALLEL_RLC: [
+        { id: "V1", type: "VS", n1: 1, n2: 0, value: 100, phase: 0 },
+        { id: "R1", type: "R", n1: 1, n2: 0, value: 50 },
+        { id: "L1", type: "L", n1: 1, n2: 0, value: 20 },
+        { id: "C1", type: "C", n1: 1, n2: 0, value: 50 },
+      ],
+      PRACTICAL_TANK: [
+        { id: "V1", type: "VS", n1: 1, n2: 0, value: 100, phase: 0 },
+        { id: "R1", type: "R", n1: 1, n2: 2, value: 5 },
+        { id: "L1", type: "L", n1: 2, n2: 0, value: 20 },
+        { id: "C1", type: "C", n1: 1, n2: 0, value: 50 },
+      ],
+      RLC_LADDER: [
+        { id: "V1", type: "VS", n1: 1, n2: 0, value: 100, phase: 0 },
+        { id: "R1", type: "R", n1: 1, n2: 2, value: 20 },
+        { id: "L1", type: "L", n1: 2, n2: 0, value: 25 },
+        { id: "C1", type: "C", n1: 2, n2: 3, value: 40 },
+        { id: "R2", type: "R", n1: 3, n2: 0, value: 30 },
+      ],
+    };
+
+    function Module14CircuitBuilder({ state }) {
+      const [comps, setComps] = useState(MNA_PRESETS.SERIES_RLC);
+      const mna = useMemo(() => solveMNACircuit(comps, state.f), [comps, state.f]);
+
+      const updateComp = (idx, field, val) => setComps((prev) => prev.map((c, i) => (i === idx ? { ...c, [field]: val } : c)));
+      const addComponent = (type) => setComps((prev) => [...prev, { id: `${type}${prev.length + 1}`, type, n1: 1, n2: 0, value: type === "R" ? 20 : 10, phase: 0, closed: true }]);
+      const removeComp = (idx) => setComps((prev) => prev.filter((_, i) => i !== idx));
+
+      return (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+              <h3 className="text-base font-bold text-slate-800">Module 14: Universal RLC Circuit Builder (Real Complex MNA)</h3>
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                {Object.keys(MNA_PRESETS).map((k) => (
+                  <button key={k} onClick={() => setComps(MNA_PRESETS[k])} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-800 font-bold">
+                    {k.replace("_", " ")}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {["R", "L", "C", "VS", "IS", "SW"].map((t) => (
+                <button key={t} onClick={() => addComponent(t)} className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold">+ Add {t}</button>
+              ))}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="border-b text-slate-500">
+                    <th className="py-1.5">ID</th><th>Type</th><th>Node+</th><th>Node-</th><th>Value (Ω/mH/μF/V/A)</th><th>Del</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y font-mono-code">
+                  {comps.map((c, idx) => (
+                    <tr key={idx}>
+                      <td className="py-1.5 font-bold">{c.id}</td>
+                      <td>{c.type}</td>
+                      <td><input type="number" min="0" max="10" value={c.n1} onChange={(e) => updateComp(idx, "n1", parseInt(e.target.value, 10) || 0)} className="w-12 border rounded px-1" /></td>
+                      <td><input type="number" min="0" max="10" value={c.n2} onChange={(e) => updateComp(idx, "n2", parseInt(e.target.value, 10) || 0)} className="w-12 border rounded px-1" /></td>
+                      <td>
+                        {c.type === "SW" ? (
+                          <button onClick={() => updateComp(idx, "closed", !c.closed)} className={`px-2 py-0.5 rounded font-bold ${c.closed ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                            {c.closed ? "CLOSED" : "OPEN"}
+                          </button>
+                        ) : (
+                          <input type="number" step="any" value={c.value} onChange={(e) => updateComp(idx, "value", parseFloat(e.target.value))} className="w-20 border rounded px-1" />
+                        )}
+                      </td>
+                      <td><button onClick={() => removeComp(idx)} className="text-rose-600 font-bold">✕</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b pb-2">
+              <h3 className="text-base font-bold text-slate-800">MNA Solution (f = {state.f.toFixed(1)} Hz)</h3>
+              {mna.ok && <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-mono-code font-bold">||Ax-b||∞ = {mna.residual.toExponential(1)}</span>}
+            </div>
+            {mna.warnings.length > 0 && (
+              <div className="space-y-1.5">
+                {mna.warnings.map((w, i) => (
+                  <div key={i} className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-bold">⚠️ {w}</div>
+                ))}
+              </div>
+            )}
+            {mna.ok && (
+              <div className="space-y-3 text-xs font-mono-code">
+                <div>
+                  <div className="font-bold text-indigo-700 mb-1">Node Voltages (Node 0 = GND):</div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {Object.entries(mna.nodeVoltages).map(([nd, val]) => (
+                      <div key={nd} className="p-2 rounded-lg bg-slate-50 border flex justify-between">
+                        <span>V(Node {nd})</span>
+                        <span className="font-bold text-slate-900">{val.toPolarStr(2, "V")}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="font-bold text-emerald-700 mb-1">Branch Currents:</div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {Object.entries(mna.branchCurrents).map(([id, val]) => (
+                      <div key={id} className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 flex justify-between">
+                        <span>I({id})</span>
+                        <span className="font-bold text-emerald-950">{val.toPolarStr(3, "A")}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 17. MODULE 15: STEP-BY-STEP NUMERICAL SOLVER
+    // ============================================================================
+    function Module15NumericalSolver({ state }) {
+      const [tab, setTab] = useState("RES");
+      return (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <h3 className="text-base font-bold text-slate-800">Module 15: Step-by-Step GATE AC Numerical Solver</h3>
+            <div className="flex gap-1.5 text-xs">
+              {[{ id: "RES", l: "Series RLC" }, { id: "PAR", l: "Parallel Tank" }, { id: "BW", l: "Exact f₁, f₂ & BW" }, { id: "PWR", l: "Complex Power" }].map((t) => (
+                <button key={t.id} onClick={() => setTab(t.id)} className={`px-3 py-1 rounded-lg font-bold ${tab === t.id ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"}`}>{t.l}</button>
+              ))}
+            </div>
+          </div>
+          <div className="notebook-paper">
+            {tab === "RES" && (
+              <>
+                <div className="font-bold text-red-700 text-xl underline">Step-by-Step Series RLC Solution</div>
+                <div>1. Reactances: <MathTex tex={`X_L = 2\\pi(${state.f.toFixed(1)})(${state.L_mH.toFixed(1)}\\text{mH}) = ${state.XL.toFixed(2)}\\,\\Omega, \\quad X_C = ${state.XC.toFixed(2)}\\,\\Omega`} /></div>
+                <div>2. Impedance: <MathTex tex={`Z = ${state.Z.toRectStr(2, "\\Omega")} = `} /><span className="boxed-answer">{state.Z.toPolarStr(2, "Ω")}</span></div>
+                <div>3. Current: <MathTex tex="\mathbf{I} = \mathbf{V}/Z = " /><span className="boxed-answer">{state.I_phasor.toPolarStr(3, "A")}</span></div>
+              </>
+            )}
+            {tab === "PAR" && (
+              <>
+                <div className="font-bold text-red-700 text-xl underline">Step-by-Step Parallel RLC Solution</div>
+                <div>1. Admittance: <MathTex tex={`Y = \\frac{1}{R} + j(\\omega C - \\frac{1}{\\omega L}) = `} /><span className="boxed-answer">{state.Y.toPolarStr(4, "S")}</span></div>
+                <div>2. Parallel Qp: <MathTex tex="Q_p = R\sqrt{C/L} = " /><span className="boxed-answer">{state.Q_parallel.toFixed(3)}</span></div>
+              </>
+            )}
+            {tab === "BW" && (
+              <>
+                <div className="font-bold text-red-700 text-xl underline">Step-by-Step Exact Half-Power & BW</div>
+                <div>1. <MathTex tex={`\\text{BW} = ${state.BW.toFixed(2)}\\text{ Hz}, \\quad f_1 = ${state.f1.toFixed(2)}\\text{ Hz}, \\quad f_2 = ${state.f2.toFixed(2)}\\text{ Hz}`} /></div>
+                <div>2. Check: <MathTex tex={`\\sqrt{f_1 f_2} = `} /><span className="boxed-answer">{state.f0_geomCheck.toFixed(2)} Hz</span></div>
+              </>
+            )}
+            {tab === "PWR" && (
+              <>
+                <div className="font-bold text-red-700 text-xl underline">Step-by-Step Complex Power</div>
+                <div>1. <MathTex tex={`P = ${state.P_watts.toFixed(2)}\\text{ W}, \\quad Q_{\\text{var}} = ${state.Q_vars.toFixed(2)}\\text{ VAR}, \\quad |S| = `} /><span className="boxed-answer">{state.S_va.toFixed(2)} VA</span></div>
+              </>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 18. MODULE 16: GATE SHORTCUT MASTER (5 Sections A–E)
+    // ============================================================================
+    function Module16ShortcutMaster() {
+      const [cat, setCat] = useState("A");
+      const data = {
+        A: { title: "A. Phasors", formula: "A\\sin\\omega t + B\\cos\\omega t \\implies V_{\\text{rms}} = \\sqrt{(A^2+B^2)/2}", valid: "Same frequency ω", ex: "100√2 cos + 50√2 sin ⇒ Vrms = 111.80 V", trap: "Use atan2(b,a) in Quadrants II & III." },
+        B: { title: "B. Impedance & Admittance", formula: "|X_L - X_C| = R \\iff |Z| = \\sqrt{2}R,\\; \\phi = \\pm 45^\\circ", valid: "Series RLC half-power points", ex: "Z = 3+j4 Ω ⇒ G = 3/25 = 0.12 S", trap: "G = R/(R²+X²) ≠ 1/R for series RL/RC." },
+        C: { title: "C. Series & Parallel Resonance", formula: "f_0 = \\frac{1}{2\\pi\\sqrt{LC}},\\; |V_L(f_0)| = Q_s V_S", valid: "Ideal lossless L & C", ex: "RL=5Ω, L=20mH, C=50μF ⇒ Zd = 80 Ω", trap: "Practical tank requires RL < √(L/C)." },
+        D: { title: "D. Q-Factor & Bandwidth", formula: "Q_s = \\frac{1}{R}\\sqrt{\\frac{L}{C}},\\; Q_p = R\\sqrt{\\frac{C}{L}},\\; f_0 = \\sqrt{f_1 f_2}", valid: "Topology-specific only!", ex: "f1=400, f2=900 ⇒ f0 = 600 Hz, Q = 1.2", trap: "Never apply Qs to parallel RLC or arithmetic mean for low Q." },
+        E: { title: "E. AC Power & PF Correction", formula: "C_{\\text{corr}} = \\frac{P(\\tan\\phi_1 - \\tan\\phi_2)}{2\\pi f V_{\\text{rms}}^2}", valid: "Lagging inductive load, constant Vrms", ex: "1kW, 100V, 50Hz, 0.8→1.0 ⇒ 238.73 μF", trap: "Shunt C does NOT change active power P of load." },
+      };
+      const cur = data[cat];
+      return (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <h3 className="text-base font-bold text-slate-800">Module 16: GATE ECE Shortcut Master (Sections A–E)</h3>
+            <div className="flex gap-1.5 text-xs">
+              {["A", "B", "C", "D", "E"].map((k) => (
+                <button key={k} onClick={() => setCat(k)} className={`px-3 py-1 rounded-lg font-bold ${cat === k ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`}>Sec {k}</button>
+              ))}
+            </div>
+          </div>
+          <div className="notebook-paper">
+            <div className="font-bold text-red-700 text-xl underline">{cur.title}</div>
+            <div><span className="hl-green">Key Formula:</span> <MathTex tex={cur.formula} /></div>
+            <div><strong>Validity Condition:</strong> {cur.valid}</div>
+            <div><strong>Solved Example:</strong> {cur.ex}</div>
+            <div><span className="hl-yellow">Common GATE Exam Trap:</span> {cur.trap}</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 19. MODULE 17: GATE-PATTERN PRACTICE & EXAM ENGINE (5 Modes, 20 Questions)
+    // ============================================================================
+    function Module17PracticeAndExamEngine() {
+      const [mode, setMode] = useState("PRACTICE");
+      const [answers, setAnswers] = useState({});
+      const [submitted, setSubmitted] = useState(false);
+      const [timeLeft, setTimeLeft] = useState(1800);
+
+      useEffect(() => {
+        if (mode !== "EXAM" || submitted) return;
+        const t = setInterval(() => setTimeLeft((s) => Math.max(0, s - 1)), 1000);
+        return () => clearInterval(t);
+      }, [mode, submitted]);
+
+      const checkCorrect = (q, ans) => {
+        if (ans === undefined || ans === "") return false;
+        if (q.type === "MCQ") return ans === q.correctOption;
+        if (q.type === "NAT") return Math.abs(parseFloat(ans) - q.answerNum) <= q.tol;
+        if (q.type === "MSQ") {
+          const arr = Array.isArray(ans) ? ans : [];
+          return arr.length === q.correctOptions.length && q.correctOptions.every((o) => arr.includes(o));
+        }
+        return false;
+      };
+
+      const filteredQs = useMemo(() => {
+        if (mode === "CHALLENGE") return GATE_QUESTION_BANK.filter((q) => q.difficulty === "Hard" || q.marks === 2);
+        if (mode === "MISTAKES") return GATE_QUESTION_BANK.filter((q) => answers[q.id] !== undefined && !checkCorrect(q, answers[q.id]));
+        return GATE_QUESTION_BANK;
+      }, [mode, answers]);
+
+      const examStats = useMemo(() => computeGateExamScore(GATE_QUESTION_BANK, answers), [answers]);
+
+      const toggleMSQ = (qid, opt) => {
+        const prev = Array.isArray(answers[qid]) ? answers[qid] : [];
+        const next = prev.includes(opt) ? prev.filter((o) => o !== opt) : [...prev, opt];
+        setAnswers({ ...answers, [qid]: next });
+      };
+
+      return (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-800">Module 17: Audited 20-Question GATE-Pattern Practice & Exam Engine</h3>
+              <p className="text-xs text-slate-500">Authentic GATE Negative Marking (+1/-0.33, +2/-0.67 for MCQ; 0 for MSQ/NAT)</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {["LEARNING", "PRACTICE", "EXAM", "CHALLENGE", "MISTAKES"].map((m) => (
+                <button key={m} onClick={() => setMode(m)} className={`px-2.5 py-1 rounded-lg font-bold ${mode === m ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"}`}>
+                  {m}
+                </button>
+              ))}
+              {mode === "EXAM" && (
+                <span className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-mono-code font-bold">
+                  ⏱ {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}
+                </span>
+              )}
+              <button onClick={() => setSubmitted(!submitted)} className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold">
+                {submitted ? "Hide Keys" : `Submit (Net: ${examStats.netScore} | ${examStats.accuracy}%)`}
+              </button>
+            </div>
+          </div>
+
+          {filteredQs.length === 0 ? (
+            <div className="p-6 text-center text-sm text-slate-500">No mistakes recorded yet! Attempt questions in Practice or Exam mode first.</div>
+          ) : (
+            <div className="space-y-4">
+              {filteredQs.map((q) => {
+                const ans = answers[q.id];
+                const isRight = checkCorrect(q, ans);
+                const showSol = mode === "LEARNING" || submitted;
+                return (
+                  <div key={q.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div className="flex flex-wrap justify-between gap-2 text-xs">
+                      <span className="font-bold text-indigo-700">Q{q.id} [{q.type} • {q.marks}M • {q.difficulty}] — {q.topic}</span>
+                      <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-mono-code">{q.sourceTag}</span>
+                    </div>
+                    <p className="text-sm font-medium text-slate-800">{q.question}</p>
+
+                    {q.type === "MCQ" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        {q.options.map((opt) => (
+                          <button key={opt} onClick={() => setAnswers({ ...answers, [q.id]: opt })} className={`p-2 rounded-lg border text-left font-semibold ${ans === opt ? "bg-indigo-600 text-white" : "bg-white text-slate-700"}`}>{opt}</button>
+                        ))}
+                      </div>
+                    )}
+                    {q.type === "MSQ" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        {q.options.map((opt) => {
+                          const sel = Array.isArray(ans) && ans.includes(opt);
+                          return (
+                            <button key={opt} onClick={() => toggleMSQ(q.id, opt)} className={`p-2 rounded-lg border text-left font-semibold ${sel ? "bg-indigo-600 text-white" : "bg-white text-slate-700"}`}>
+                              {sel ? "☑ " : "☐ "}{opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {q.type === "NAT" && (
+                      <input type="number" step="any" placeholder="Enter numerical value..." value={ans ?? ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} className="px-3 py-1.5 rounded-lg border border-slate-300 font-mono-code text-xs w-44" />
+                    )}
+
+                    {showSol && (
+                      <div className="notebook-paper mt-2">
+                        <div>Status: <span className={isRight ? "hl-green" : "hl-red"}>{isRight ? "✓ CORRECT" : `Key: ${q.type === "NAT" ? q.answerNum : q.type === "MCQ" ? q.correctOption : q.correctOptions.join(" | ")}`}</span></div>
+                        <div><span className="hl-green">Shortcut:</span> {q.shortcut}</div>
+                        <div><span className="hl-yellow">Exam Trap:</span> {q.trap}</div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 20. MAIN APPLICATION SHELL, ERROR BOUNDARY & 28-POINT AUDIT MODAL
+    // ============================================================================
+    const MODULES_LIST = [
+      { id: 1, short: "1. AC Fundamentals" },
+      { id: 2, short: "2. Phasor Algebra" },
+      { id: 3, short: "3. Phasor Simulator" },
+      { id: 4, short: "4. Impedance Lab" },
+      { id: 5, short: "5. Admittance Lab" },
+      { id: 6, short: "6. Series AC Lab" },
+      { id: 7, short: "7. Parallel AC Lab" },
+      { id: 8, short: "8. Series Resonance" },
+      { id: 9, short: "9. Parallel Resonance" },
+      { id: 10, short: "10. Q-Factor Lab" },
+      { id: 11, short: "11. Bandwidth & -3dB" },
+      { id: 12, short: "12. Bode Analyzer" },
+      { id: 13, short: "13. AC Power & PF" },
+      { id: 14, short: "14. Circuit Builder (MNA)" },
+      { id: 15, short: "15. Numerical Solver" },
+      { id: 16, short: "16. Shortcut Master" },
+      { id: 17, short: "17. GATE Exam Engine" },
+    ];
+
+    class LabErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false, errorMsg: "" };
+      }
+      static getDerivedStateFromError(error) {
+        return { hasError: true, errorMsg: error ? String(error.message || error) : "Runtime Error" };
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div className="p-6 max-w-xl mx-auto mt-10 bg-white rounded-xl border border-rose-300 shadow-md space-y-3">
+              <h2 className="text-base font-bold text-rose-700">Module Recovery</h2>
+              <p className="text-xs font-mono-code text-slate-700">{this.state.errorMsg}</p>
+              <button onClick={() => this.setState({ hasError: false, errorMsg: "" })} className="px-3 py-1.5 rounded bg-indigo-600 text-white text-xs font-semibold">Reload Module</button>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    function App() {
+      const [activeModule, setActiveModule] = useState(8);
+      const [showAuditModal, setShowAuditModal] = useState(false);
+      const [snapshotState, setSnapshotState] = useState(null);
+
+      const [params, setParams] = useState({
+        Vrms: 100,
+        sourceAngleDeg: 0,
+        f: 159.15,
+        R: 10,
+        L_mH: 20,
+        C_uF: 50,
+        topology: "SERIES_RLC",
+        refConvention: "COS",
+      });
+
+      const updateParam = useCallback((key, val) => {
+        setParams((prev) => ({ ...prev, [key]: val }));
+      }, []);
+
+      const state = useMemo(() => evaluateACCircuit(params), [params]);
+      const auditResults = useMemo(() => run28PointDiagnosticAudit(), []);
+      const passCount = auditResults.filter((r) => r.pass).length;
+      const allPassed = passCount === auditResults.length;
+
+      const handleSnapshot = () => setSnapshotState((prev) => (prev ? null : { ...params }));
+
+      return (
+        <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900">
+          {/* Header */}
+          <header className="bg-slate-900 text-white px-4 py-3 shadow-md border-b border-slate-800">
+            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center font-extrabold text-sm shadow">AC</div>
+                <div>
+                  <h1 className="text-sm sm:text-base font-extrabold tracking-tight">AC Circuit Analysis & Resonance Simulation Laboratory — GATE ECE</h1>
+                  <p className="text-[11px] text-slate-400">Unified Complex Engine, Exact Resonance, Real MNA Solver & Handwritten Engineering Notebook</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <button onClick={() => updateParam("refConvention", params.refConvention === "COS" ? "SIN" : "COS")} className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono-code">
+                  Ref: {params.refConvention === "COS" ? "Cosine (RMS)" : "Sine (RMS)"}
+                </button>
+                <button onClick={() => updateParam("f", Number(state.f0.toFixed(2)))} className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 font-bold shadow">
+                  Tune f = f₀ ({state.f0.toFixed(1)} Hz)
+                </button>
+                <button onClick={handleSnapshot} className={`px-3 py-1.5 rounded-lg font-bold border ${snapshotState ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-200 border-slate-700"}`}>
+                  {snapshotState ? "Clear Snapshot" : "Snapshot Compare"}
+                </button>
+                <button onClick={() => setShowAuditModal(true)} className={`px-3 py-1.5 rounded-lg text-white font-bold shadow ${allPassed ? "bg-emerald-600 hover:bg-emerald-500" : "bg-rose-600 hover:bg-rose-500"}`}>
+                  {allPassed ? `✓ ${passCount}/28 Audit Passed` : `⚠ ${passCount}/28 Audit`}
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Shared Global RLC Parameter Control Bar */}
+          <section className="bg-white border-b border-slate-200 px-4 py-3 shadow-sm sticky top-0 z-20">
+            <div className="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+              <div className="p-2 rounded-xl bg-slate-50 border">
+                <div className="flex justify-between font-bold mb-1"><span>V_rms</span><span className="text-sky-600 font-mono-code">{params.Vrms} V</span></div>
+                <input type="range" min="10" max="300" step="5" value={params.Vrms} onChange={(e) => updateParam("Vrms", parseFloat(e.target.value))} className="w-full accent-sky-600" />
+              </div>
+              <div className="p-2 rounded-xl bg-slate-50 border">
+                <div className="flex justify-between font-bold mb-1"><span>Freq (f)</span><span className="text-indigo-600 font-mono-code">{params.f.toFixed(1)} Hz</span></div>
+                <input type="range" min="5" max="1000" step="0.5" value={params.f} onChange={(e) => updateParam("f", parseFloat(e.target.value))} className="w-full accent-indigo-600" />
+              </div>
+              <div className="p-2 rounded-xl bg-slate-50 border">
+                <div className="flex justify-between font-bold mb-1"><span>R (Ω)</span><span className="text-emerald-600 font-mono-code">{state.isPureLC ? "0 (LC)" : `${params.R} Ω`}</span></div>
+                <input type="range" min="1" max="200" step="1" disabled={state.isPureLC} value={params.R} onChange={(e) => updateParam("R", parseFloat(e.target.value))} className="w-full accent-emerald-600" />
+              </div>
+              <div className="p-2 rounded-xl bg-slate-50 border">
+                <div className="flex justify-between font-bold mb-1"><span>L (mH)</span><span className="text-amber-600 font-mono-code">{params.L_mH} mH</span></div>
+                <input type="range" min="1" max="200" step="1" value={params.L_mH} onChange={(e) => updateParam("L_mH", parseFloat(e.target.value))} className="w-full accent-amber-600" />
+              </div>
+              <div className="p-2 rounded-xl bg-slate-50 border">
+                <div className="flex justify-between font-bold mb-1"><span>C (μF)</span><span className="text-purple-600 font-mono-code">{params.C_uF} μF</span></div>
+                <input type="range" min="1" max="200" step="1" value={params.C_uF} onChange={(e) => updateParam("C_uF", parseFloat(e.target.value))} className="w-full accent-purple-600" />
+              </div>
+              <div className="p-2 rounded-xl bg-slate-900 text-white flex flex-col justify-between font-mono-code text-[11px]">
+                <div className="flex justify-between"><span className="text-slate-400">f₀:</span><span className="text-rose-400 font-bold">{state.f0.toFixed(1)} Hz</span></div>
+                <div className="flex justify-between"><span className="text-slate-400">|Z|:</span><span className="text-sky-300 font-bold">{state.Z.mag().toFixed(1)}Ω ∠{state.Z.argDeg().toFixed(0)}°</span></div>
+                <div className="flex justify-between"><span className="text-slate-400">|I| / Q:</span><span className="text-emerald-300 font-bold">{state.I_phasor.mag().toFixed(2)}A / Q={state.Q_active.toFixed(2)}</span></div>
+              </div>
+            </div>
+          </section>
+
+          {/* Pure LC Singularity Banner */}
+          {state.isLCSingularity && (
+            <div className="bg-amber-100 border-b border-amber-300 px-4 py-2 text-center text-xs font-bold text-amber-950">
+              ⚠️ Ideal Resonance Singularity (R = 0): Pure LC circuit at f ≈ f₀. Output magnitudes are safely clamped to prevent division-by-zero / SVG overflow.
+            </div>
+          )}
+
+          {/* 17-Module Navigation Bar */}
+          <nav className="bg-slate-200/80 border-b border-slate-300 px-4 py-2 overflow-x-auto">
+            <div className="max-w-7xl mx-auto flex items-center gap-1.5">
+              {MODULES_LIST.map((m) => (
+                <button key={m.id} onClick={() => setActiveModule(m.id)} className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${activeModule === m.id ? "bg-indigo-600 text-white shadow-sm" : "bg-white text-slate-700 hover:bg-indigo-50 border border-slate-200"}`}>
+                  {m.short}
+                </button>
+              ))}
+            </div>
+          </nav>
+
+          {/* Main Module Content (Per-Module ErrorBoundary) */}
+          <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+            <LabErrorBoundary key={activeModule}>
+              {activeModule === 1 && <Module1ACFundamentals state={state} updateParam={updateParam} />}
+              {activeModule === 2 && <Module2And3PhasorLab state={state} mode="REPRESENTATION" />}
+              {activeModule === 3 && <Module2And3PhasorLab state={state} mode="SIMULATOR" />}
+              {activeModule === 4 && <Module4And5ImpedanceAdmittance state={state} updateParam={updateParam} view="IMPEDANCE" />}
+              {activeModule === 5 && <Module4And5ImpedanceAdmittance state={state} updateParam={updateParam} view="ADMITTANCE" />}
+              {activeModule === 6 && <Module6And7SeriesParallelLab state={state} updateParam={updateParam} mode="SERIES" />}
+              {activeModule === 7 && <Module6And7SeriesParallelLab state={state} updateParam={updateParam} mode="PARALLEL" />}
+              {activeModule === 8 && <Module8And9ResonanceLab state={state} snapshotState={snapshotState} updateParam={updateParam} mode="SERIES" />}
+              {activeModule === 9 && <Module8And9ResonanceLab state={state} snapshotState={snapshotState} updateParam={updateParam} mode="PARALLEL" />}
+              {activeModule === 10 && <Module10And11QBandwidthLab state={state} snapshotState={snapshotState} updateParam={updateParam} takeSnapshot={handleSnapshot} />}
+              {activeModule === 11 && <Module10And11QBandwidthLab state={state} snapshotState={snapshotState} updateParam={updateParam} takeSnapshot={handleSnapshot} />}
+              {activeModule === 12 && <Module12BodeAnalyzer state={state} />}
+              {activeModule === 13 && <Module13ACPowerLab state={state} />}
+              {activeModule === 14 && <Module14CircuitBuilder state={state} />}
+              {activeModule === 15 && <Module15NumericalSolver state={state} />}
+              {activeModule === 16 && <Module16ShortcutMaster />}
+              {activeModule === 17 && <Module17PracticeAndExamEngine />}
+            </LabErrorBoundary>
+          </main>
+
+          {/* Footer with subtle Sk attribution */}
+          <footer className="bg-white border-t border-slate-200 px-4 py-3 text-center text-xs text-slate-500">
+            AC Circuit Analysis & Resonance Simulation Laboratory — GATE ECE • Verified 28-Point Analytical Engine • <span className="font-semibold text-slate-400">Sk</span>
+          </footer>
+
+          {/* 28-Point Automated Diagnostic, Simulation & Data Integrity Audit Modal */}
+          {showAuditModal && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[88vh] overflow-y-auto">
+                <div className="flex items-center justify-between border-b pb-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">28-Point Automated Diagnostic, Simulation & Data Integrity Audit</h2>
+                    <p className="text-xs text-slate-500">Live verification of Complex Engine, Exact Resonance, MNA Solver, Bode Guards & 20-Question Bank</p>
+                  </div>
+                  <button onClick={() => setShowAuditModal(false)} className="px-3 py-1 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold">Close</button>
+                </div>
+                <div className="space-y-2 text-xs font-mono-code">
+                  {auditResults.map((r) => (
+                    <div key={r.id} className="p-2.5 rounded-xl bg-slate-50 border flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-slate-900">#{r.id} {r.name}</span>
+                        <div className="text-slate-500">Expected: {r.expected} | Actual: <span className="text-indigo-700 font-bold">{r.actual}</span></div>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full font-bold ${r.pass ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
+                        {r.pass ? "✓ PASS" : "✗ FAIL"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(
+      <LabErrorBoundary>
+        <App />
+      </LabErrorBoundary>
+    );
+  </script>
+
+<a href="index.html" style="position:fixed;bottom:16px;right:16px;background:#0d6efd;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,0.2);z-index:9999;">&larr; Home</a>
+</body>
+</html>

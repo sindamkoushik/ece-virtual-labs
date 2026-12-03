@@ -1,0 +1,3794 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Counters & Registers — GATE ECE Interactive Digital Simulation Laboratory</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            hand: ['Caveat', 'cursive']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-app: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border-color: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --sig-high: #059669;
+      --sig-low: #64748b;
+      --sig-clk: #2563eb;
+      --sig-err: #dc2626;
+      --grid-line: rgba(148, 163, 184, 0.25);
+    }
+    html.dark {
+      --bg-app: #090d16;
+      --bg-panel: #111827;
+      --bg-subtle: #1e293b;
+      --border-color: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --sig-high: #10b981;
+      --sig-low: #475569;
+      --sig-clk: #38bdf8;
+      --sig-err: #f87171;
+      --grid-line: rgba(51, 65, 85, 0.45);
+    }
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    .lab-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+    }
+    .lab-subtle {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+    }
+    .circuit-grid {
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .notebook-paper {
+      background-color: #fefce8;
+      color: #1e293b;
+      background-image:
+        linear-gradient(90deg, transparent 42px, #fca5a5 42px, #fca5a5 44px, transparent 44px),
+        repeating-linear-gradient(transparent, transparent 27px, #cbd5e1 28px);
+      line-height: 28px;
+      padding-left: 56px;
+      border: 1px solid #d6d3d1;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    }
+    html.dark .notebook-paper {
+      background-color: #fef9c3;
+      color: #0f172a;
+    }
+    .hand-title {
+      font-family: 'Caveat', cursive;
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+    .hand-note {
+      font-family: 'Caveat', cursive;
+      font-size: 1.25rem;
+      color: #b91c1c;
+    }
+    .led-on {
+      fill: #10b981;
+      filter: drop-shadow(0 0 6px #10b981);
+    }
+    .led-off {
+      fill: #334155;
+    }
+    .wire-high {
+      stroke: var(--sig-high);
+      stroke-width: 2.5;
+    }
+    .wire-low {
+      stroke: var(--sig-low);
+      stroke-width: 1.8;
+    }
+    .wire-clk {
+      stroke: var(--sig-clk);
+      stroke-width: 2;
+    }
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(14,165,233,0.18), rgba(16,185,129,0.12));
+      border-left: 3px solid #0ea5e9;
+      color: #0ea5e9;
+      font-weight: 600;
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-sm">
+
+  <!-- TOP HEADER & GLOBAL SIMULATION TRANSPORT BAR -->
+  <header class="lab-panel border-b px-3 py-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30 no-print">
+    <div class="flex items-center gap-2.5">
+      <button id="btnToggleSidebar" class="lg:hidden p-1.5 rounded-lg lab-subtle hover:opacity-80" title="Toggle Modules Menu">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white font-mono font-bold text-xs shadow">
+        FF
+      </div>
+      <div>
+        <h1 class="font-bold text-sm sm:text-base leading-tight tracking-tight">Counters &amp; Registers Lab <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500 ml-1">GATE ECE</span></h1>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Unified Event-Driven Digital Sequential Logic Engine</p>
+      </div>
+    </div>
+
+    <!-- Transport Controls -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="btnRun" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs flex items-center gap-1 shadow-sm transition">
+        <span>&#9654;</span> Run
+      </button>
+      <button id="btnPause" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs flex items-center gap-1 shadow-sm transition">
+        <span>&#10074;&#10074;</span> Pause
+      </button>
+      <button id="btnStep" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs flex items-center gap-1 shadow-sm transition" title="Advance one active clock edge">
+        <span>&#9197;</span> Step CLK
+      </button>
+      <button id="btnReset" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs flex items-center gap-1 shadow-sm transition">
+        <span>&#8634;</span> Reset
+      </button>
+
+      <div class="hidden md:flex items-center gap-1.5 px-2 py-1 rounded-lg lab-subtle text-xs font-mono">
+        <label for="globalClkHz" class="text-slate-500 dark:text-slate-400">f<sub>CLK</sub>:</label>
+        <input id="globalClkHz" type="range" min="0.5" max="10" step="0.5" value="2" class="w-16 accent-sky-500" />
+        <span id="globalClkHzVal" class="w-10 text-right font-semibold text-sky-500">2.0 Hz</span>
+      </div>
+
+      <select id="globalTimingMode" class="px-2 py-1.5 rounded-lg lab-subtle text-xs font-medium" title="Simulation Timing Model">
+        <option value="ideal">Ideal (0 ns)</option>
+        <option value="practical">Practical (Delay &amp; Glitches)</option>
+      </select>
+
+      <button id="btnRunTests" class="px-2.5 py-1.5 rounded-lg lab-subtle hover:border-emerald-500 text-xs font-medium flex items-center gap-1" title="Run Automated 19-Circuit Verification Suite">
+        <span class="text-emerald-500">&#10003;</span> Verify Lab
+      </button>
+
+      <button id="btnTheme" class="p-1.5 rounded-lg lab-subtle hover:opacity-80 text-xs" title="Toggle Light / Dark Mode">
+        <span id="themeIcon">&#9728;&#65039;</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN BODY: SIDEBAR + 4-PANEL WORKSPACE -->
+  <div class="flex flex-1 min-h-0 relative">
+
+    <!-- LEFT NAVIGATION SIDEBAR -->
+    <aside id="moduleSidebar" class="w-64 shrink-0 lab-panel border-r overflow-y-auto hidden lg:flex flex-col z-20 no-print">
+      <div class="p-2.5 border-b border-slate-200 dark:border-slate-700">
+        <input id="moduleSearch" type="text" placeholder="Filter 15 lab modules..." class="w-full px-2.5 py-1.5 rounded-md lab-subtle text-xs focus:outline-none focus:ring-1 focus:ring-sky-500" />
+      </div>
+      <nav id="moduleNavList" class="flex-1 p-1.5 space-y-0.5 text-xs"></nav>
+      <div class="p-2.5 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+        <span>Engine: <strong class="text-emerald-500">Unified v2.0</strong></span>
+        <span id="simStatusBadge" class="px-1.5 py-0.5 rounded bg-slate-500/20 font-mono">PAUSED</span>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE CONTAINER -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-y-auto p-3 gap-3">
+
+      <!-- ACTIVE MODULE HEADER -->
+      <div class="lab-panel rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="modCategoryBadge" class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-500 font-semibold">Part A — Counters</span>
+            <h2 id="modTitle" class="text-base sm:text-lg font-bold">Counter Fundamentals &amp; Flip-Flop Laboratory</h2>
+          </div>
+          <p id="modSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Interactive SR, JK, D, and T flip-flop simulation with characteristic/excitation tables and binary counting.</p>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap no-print">
+          <button id="btnViewSim" class="subtab-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-600 text-white">Interactive Lab</button>
+          <button id="btnViewTheory" class="subtab-btn px-2.5 py-1 rounded-md text-xs font-medium lab-subtle">Theory &amp; Tables</button>
+          <button id="btnViewStateDiag" class="subtab-btn px-2.5 py-1 rounded-md text-xs font-medium lab-subtle">State Diagram</button>
+          <button id="btnViewObs" class="subtab-btn px-2.5 py-1 rounded-md text-xs font-medium lab-subtle">Observation Table</button>
+          <button id="btnQuickReport" class="px-2.5 py-1 rounded-md text-xs font-medium lab-subtle hover:border-sky-500">Export Report</button>
+        </div>
+      </div>
+
+      <!-- DYNAMIC MODULE WORKSPACE (SIMULATOR OR SPECIALIZED MODULE VIEW) -->
+      <div id="standardLabLayout" class="grid grid-cols-1 xl:grid-cols-12 gap-3">
+        <!-- LEFT PANEL: COMPONENT & CONTROL SELECTION -->
+        <section id="leftControlPanel" class="xl:col-span-3 lab-panel rounded-xl p-3 flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+            <h3 class="font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Controls &amp; Parameters</h3>
+            <span id="ctrlBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500">LIVE</span>
+          </div>
+          <div id="dynamicControls" class="space-y-3 text-xs"></div>
+        </section>
+
+        <!-- CENTER PANEL: DIGITAL CIRCUIT WORKSPACE -->
+        <section class="xl:col-span-6 lab-panel rounded-xl p-3 flex flex-col gap-2 min-h-[370px]">
+          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+            <h3 id="centerPanelTitle" class="font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Interactive Logic Circuit</h3>
+            <div class="flex items-center gap-2 text-[11px] font-mono">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Logic 1</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span> Logic 0</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> CLK</span>
+            </div>
+          </div>
+          <div id="centerWorkspace" class="flex-1 circuit-grid rounded-lg border border-slate-200 dark:border-slate-700 overflow-auto relative min-h-[310px] flex items-center justify-center p-2">
+            <!-- SVG Circuit or Sub-view injected here -->
+          </div>
+          <div id="circuitStatusBar" class="text-[11px] font-mono px-2.5 py-1.5 rounded-lg lab-subtle flex flex-wrap items-center justify-between gap-2">
+            <span id="statusEquation">Ready.</span>
+            <span id="statusFaultIndicator" class="text-emerald-500">No Faults Active</span>
+          </div>
+        </section>
+
+        <!-- RIGHT PANEL: STATE & MEASUREMENT PANEL -->
+        <section class="xl:col-span-3 lab-panel rounded-xl p-3 flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+            <h3 class="font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">State &amp; Measurements</h3>
+            <span class="text-[10px] font-mono text-sky-500">CLK #<span id="readoutClkCount">0</span></span>
+          </div>
+
+          <!-- Binary / Decimal / Hex + 7-Seg -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="lab-subtle rounded-lg p-2.5 text-center">
+              <div class="text-[10px] uppercase text-slate-500 dark:text-slate-400">Current State (Bin)</div>
+              <div id="readoutBin" class="font-mono text-lg font-bold text-emerald-500 tracking-widest mt-0.5">0000</div>
+              <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                Dec: <strong id="readoutDec" class="text-slate-800 dark:text-slate-100">0</strong> | Hex: <strong id="readoutHex" class="text-sky-500">0x0</strong>
+              </div>
+            </div>
+            <div class="lab-subtle rounded-lg p-2.5 flex flex-col items-center justify-center">
+              <div class="text-[10px] uppercase text-slate-500 dark:text-slate-400 mb-1">Next State</div>
+              <div id="readoutNextBin" class="font-mono text-base font-bold text-sky-500 tracking-widest">0001</div>
+              <div id="readoutModeLabel" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-full">MOD-16 UP</div>
+            </div>
+          </div>
+
+          <!-- Metrics List -->
+          <div id="rightMetrics" class="space-y-1.5 text-xs font-mono"></div>
+
+          <!-- Equations / Excitation Mini Box -->
+          <div class="lab-subtle rounded-lg p-2.5 flex-1 overflow-y-auto max-h-48">
+            <div class="text-[10px] uppercase font-semibold text-slate-500 dark:text-slate-400 mb-1">Active Boolean / Excitation Logic</div>
+            <div id="rightEquations" class="font-mono text-[11px] space-y-1 leading-relaxed"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- SPECIALIZED FULL-WIDTH VIEW (Builder, IC Lab, Timing Charts, Notebook, Shortcuts, PYQs, Troubleshooting, Report) -->
+      <div id="specializedLabLayout" class="hidden space-y-3"></div>
+
+      <!-- BOTTOM PANEL: TIMING DIAGRAM & MULTI-CHANNEL LOGIC ANALYZER -->
+      <section id="bottomAnalyzerPanel" class="lab-panel rounded-xl p-3 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-2">
+          <div class="flex items-center gap-2">
+            <h3 class="font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Timing Diagram &amp; Multi-Channel Logic Analyzer</h3>
+            <span id="analyzerTimingBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-500">Ideal Zero-Delay</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button id="btnClearWave" class="px-2 py-1 rounded lab-subtle hover:opacity-80 text-[11px]">Clear Waveforms</button>
+            <button id="btnExportSVG" class="px-2 py-1 rounded lab-subtle hover:border-sky-500 text-[11px]">Export SVG</button>
+            <button id="btnExportCSV" class="px-2 py-1 rounded lab-subtle hover:border-emerald-500 text-[11px]">Export Obs CSV</button>
+          </div>
+        </div>
+        <div id="waveformContainer" class="w-full overflow-x-auto bg-slate-950 rounded-lg p-2 border border-slate-800 min-h-[185px]">
+          <!-- Live SVG Waveforms -->
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-lg bg-slate-900 text-white border border-sky-500 shadow-xl text-xs font-medium"></div>
+
+  <!-- MODAL FOR AUTOMATED VERIFICATION SUITE -->
+  <div id="verifyModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="lab-panel rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Automated Digital Logic Verification Suite (19 Mandatory Circuits)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Live execution against the unified FlipFlopCore &amp; DigitalSimEngine</p>
+        </div>
+        <button id="btnCloseVerify" class="px-2.5 py-1 rounded-lg lab-subtle text-xs font-semibold">Close</button>
+      </div>
+      <div id="verifyResultsBody" class="p-4 overflow-y-auto space-y-2 text-xs font-mono"></div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================================
+   1. UNIFIED DIGITAL LOGIC SIMULATION ENGINE (FlipFlopCore + DigitalSimEngine)
+   Single source of truth for all Flip-Flops, Counters, Registers, ICs & Builder
+   ============================================================================ */
+
+class FlipFlopCore {
+  constructor(type = 'JK', id = 'FF0', initQ = 0) {
+    this.type = type; // 'SR', 'JK', 'D', 'T'
+    this.id = id;
+    this.Q = initQ ? 1 : 0;
+    this.Qbar = this.Q ? 0 : 1;
+    this.invalidState = false;
+  }
+
+  setQ(val) {
+    this.Q = val ? 1 : 0;
+    this.Qbar = this.Q ? 0 : 1;
+    this.invalidState = false;
+  }
+
+  /**
+   * Computes next state from pre-clock state Q and inputs WITHOUT mutating state yet.
+   * Priority: CLR overrides PRE when both asserted (flagged as conflict).
+   */
+  computeNext(inputs = {}, ctrl = {}) {
+    const { pre = 0, clr = 0, en = 1 } = ctrl;
+    if (clr && pre) {
+      return { nextQ: 0, invalid: true, note: 'Async CLR+PRE conflict (CLR prioritized)' };
+    }
+    if (clr) return { nextQ: 0, invalid: false, note: 'Async Clear' };
+    if (pre) return { nextQ: 1, invalid: false, note: 'Async Preset' };
+    if (!en) return { nextQ: this.Q, invalid: false, note: 'Hold (EN=0)' };
+
+    const Q = this.Q;
+    let nextQ = Q;
+    let invalid = false;
+    let note = '';
+
+    switch (this.type) {
+      case 'SR': {
+        const S = inputs.S ? 1 : 0;
+        const R = inputs.R ? 1 : 0;
+        if (S === 1 && R === 1) {
+          invalid = true;
+          nextQ = Q;
+          note = 'INVALID (S=1, R=1 forbidden in active-high SR)';
+        } else {
+          // Q_next = S + (~R & Q)
+          nextQ = (S || (!R && Q)) ? 1 : 0;
+          note = S ? 'Set' : R ? 'Reset' : 'Hold';
+        }
+        break;
+      }
+      case 'JK': {
+        const J = inputs.J ? 1 : 0;
+        const K = inputs.K ? 1 : 0;
+        // Q_next = (J & ~Q) | (~K & Q)
+        nextQ = ((J && !Q) || (!K && Q)) ? 1 : 0;
+        note = (J && K) ? 'Toggle' : J ? 'Set' : K ? 'Reset' : 'Hold';
+        break;
+      }
+      case 'D': {
+        const D = inputs.D ? 1 : 0;
+        nextQ = D;
+        note = `Load D=${D}`;
+        break;
+      }
+      case 'T': {
+        const T = inputs.T ? 1 : 0;
+        // Q_next = T XOR Q
+        nextQ = T ^ Q;
+        note = T ? 'Toggle' : 'Hold';
+        break;
+      }
+    }
+    return { nextQ, invalid, note };
+  }
+
+  commit(result) {
+    this.Q = result.nextQ ? 1 : 0;
+    this.Qbar = this.Q ? 0 : 1;
+    this.invalidState = !!result.invalid;
+  }
+}
+
+/**
+ * Excitation Table Helper for Automatic Counter Design Studio (JK, D, T)
+ */
+const ExcitationTables = {
+  JK(q, qNext) {
+    if (q === 0 && qNext === 0) return { J: '0', K: 'X' };
+    if (q === 0 && qNext === 1) return { J: '1', K: 'X' };
+    if (q === 1 && qNext === 0) return { J: 'X', K: '1' };
+    return { J: 'X', K: '0' };
+  },
+  D(q, qNext) {
+    return { D: String(qNext) };
+  },
+  T(q, qNext) {
+    return { T: String(q ^ qNext) };
+  },
+  SR(q, qNext) {
+    if (q === 0 && qNext === 0) return { S: '0', R: 'X' };
+    if (q === 0 && qNext === 1) return { S: '1', R: '0' };
+    if (q === 1 && qNext === 0) return { S: '0', R: '1' };
+    return { S: 'X', R: '0' };
+  }
+};
+
+/**
+ * Unified Digital Simulation Engine
+ * Handles Counters (Async, Sync, Up/Down, Mod-N, Decade, Programmable, Ring, Johnson)
+ * and Registers (SISO, SIPO, PISO, PIPO, Left/Right/Bidir, Universal, Reg2Reg)
+ */
+class DigitalSimEngine {
+  constructor() {
+    this.mode = 'ff_lab';
+    this.ffType = 'JK';
+    this.bits = 4;
+    this.modulus = 10;
+    this.direction = 1; // 1 = UP/RIGHT, 0 = DOWN/LEFT
+    this.edge = 'falling'; // 'rising' or 'falling'
+    this.resetMode = 'async'; // 'async' or 'sync'
+    this.enable = 1;
+    this.resetPin = 0;
+    this.presetPin = 0;
+    this.clkCount = 0;
+    this.clkFreqHz = 2.0;
+    this.timingMode = 'ideal'; // 'ideal' | 'practical'
+    this.t_pd = 15; // ns per FF clock-to-Q
+    this.t_comb = 8; // ns combinational gate delay
+    this.t_setup = 5; // ns setup time
+    this.t_hold = 2; // ns hold time
+    this.t_skew = 2; // ns clock skew
+
+    // Register specific controls
+    this.serialInRight = 1;
+    this.serialInLeft = 0;
+    this.serialStream = '10110101';
+    this.streamIndex = 0;
+    this.parallelIn = 0b1011;
+    this.usrS1 = 0;
+    this.usrS0 = 1; // 00 Hold, 01 Right, 10 Left, 11 Parallel Load
+    this.pisoLoad = 0; // 1 = Load, 0 = Shift
+    this.shiftOpType = 'logical'; // logical, arithmetic, circular
+    this.destReg = [0, 0, 0, 0];
+
+    // FF Lab direct inputs
+    this.ffInputs = { S: 0, R: 0, J: 1, K: 1, D: 1, T: 1 };
+
+    // Fault Injection
+    this.activeFault = 'none'; // none, stuck_clk, broken_feedback, wrong_edge, missing_reset, stuck_q1_0
+
+    // State storage
+    this.ffs = [];
+    this.history = []; // Waveforms & Observation Table rows
+    this.maxHistory = 24;
+    this.lastEventNote = 'Initialized';
+    this.lastGlitches = [];
+    this.serialOutHistory = [];
+
+    this.configure(this.mode);
+  }
+
+  configure(mode, opts = {}) {
+    this.mode = mode;
+    if (opts.bits !== undefined) this.bits = opts.bits;
+    if (opts.ffType !== undefined) this.ffType = opts.ffType;
+    if (opts.modulus !== undefined) this.modulus = opts.modulus;
+    if (opts.direction !== undefined) this.direction = opts.direction;
+    if (opts.edge !== undefined) this.edge = opts.edge;
+    if (opts.resetMode !== undefined) this.resetMode = opts.resetMode;
+
+    // Enforce appropriate FF types for specific topologies
+    if (['ring', 'johnson', 'siso', 'sipo', 'piso', 'pipo', 'shift_lr', 'universal', 'reg_transfer'].includes(mode)) {
+      this.ffType = 'D';
+    }
+    if (mode === 'decade') {
+      this.bits = 4;
+      this.modulus = 10;
+    }
+    if (mode === 'modn' || mode === 'programmable') {
+      this.bits = Math.max(2, Math.ceil(Math.log2(Math.max(2, this.modulus))));
+    }
+
+    this.initFlipFlops();
+    this.resetSimulation();
+  }
+
+  initFlipFlops() {
+    this.ffs = [];
+    const count = this.mode === 'ff_lab' ? 1 : this.bits;
+    for (let i = 0; i < count; i++) {
+      this.ffs.push(new FlipFlopCore(this.ffType, `FF${i}`, 0));
+    }
+    this.destReg = new Array(count).fill(0);
+  }
+
+  resetSimulation(customInit = null) {
+    this.clkCount = 0;
+    this.streamIndex = 0;
+    this.history = [];
+    this.lastGlitches = [];
+    this.serialOutHistory = [];
+
+    for (let i = 0; i < this.ffs.length; i++) {
+      let val = 0;
+      if (customInit !== null) {
+        val = (customInit >> i) & 1;
+      } else if (this.mode === 'ring') {
+        // One-hot initial state: Q_{n-1} = 1 (MSB = 1, e.g., 1000)
+        val = (i === this.ffs.length - 1) ? 1 : 0;
+      } else if (this.mode === 'async_down' || this.mode === 'sync_down') {
+        val = 1; // Start at 2^n - 1 for clear down counting
+      }
+      this.ffs[i].setQ(val);
+    }
+    this.destReg = new Array(this.ffs.length).fill(0);
+    this.lastEventNote = 'Circuit Reset';
+    this.recordSnapshot('INIT', []);
+  }
+
+  getStateBitsLSBFirst() {
+    return this.ffs.map(f => f.Q);
+  }
+
+  getStateValue() {
+    let v = 0;
+    for (let i = 0; i < this.ffs.length; i++) {
+      v |= (this.ffs[i].Q << i);
+    }
+    return v;
+  }
+
+  getBinaryStringMSBFirst() {
+    return this.ffs.map(f => f.Q).reverse().join('');
+  }
+
+  setStateValue(val) {
+    for (let i = 0; i < this.ffs.length; i++) {
+      this.ffs[i].setQ((val >> i) & 1);
+    }
+    this.recordSnapshot('LOAD_STATE', []);
+  }
+
+  applyAsyncControls() {
+    if (this.resetMode !== 'async') return false;
+    if (this.resetPin && this.presetPin) {
+      this.ffs.forEach(f => { f.setQ(0); f.invalidState = true; });
+      this.lastEventNote = 'Async CLR+PRE Conflict (CLR prioritized -> 0)';
+      this.recordSnapshot(this.lastEventNote, []);
+      return true;
+    }
+    if (this.resetPin) {
+      this.ffs.forEach(f => f.setQ(0));
+      this.lastEventNote = 'Async CLR=1 (Immediate Clear to 0)';
+      this.recordSnapshot(this.lastEventNote, []);
+      return true;
+    }
+    if (this.presetPin) {
+      this.ffs.forEach(f => f.setQ(1));
+      this.lastEventNote = 'Async PRE=1 (Immediate Preset to 1s)';
+      this.recordSnapshot(this.lastEventNote, []);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Computes next-state flip-flop inputs and predicted next state WITHOUT mutating FFs
+   */
+  evaluateNextState() {
+    const n = this.ffs.length;
+    const Q = this.ffs.map(f => f.Q);
+    const val = this.getStateValue();
+    const maxVal = (1 << n) - 1;
+    let ffInputList = [];
+    let nextBits = [...Q];
+    let tc = 0;
+    let note = '';
+    let glitches = [];
+
+    if (this.activeFault === 'stuck_clk') {
+      return { nextBits: Q, ffInputList: Q.map(() => ({ note: 'CLK STUCK' })), tc: 0, note: 'FAULT: Clock Stuck at 0', glitches: [] };
+    }
+
+    if (this.resetPin) {
+      return { nextBits: new Array(n).fill(0), ffInputList: Q.map(() => ({ CLR: 1 })), tc: 0, note: 'Active Reset (CLR=1)', glitches: [] };
+    }
+    if (this.presetPin) {
+      return { nextBits: new Array(n).fill(1), ffInputList: Q.map(() => ({ PRE: 1 })), tc: 0, note: 'Active Preset (PRE=1)', glitches: [] };
+    }
+    if (!this.enable) {
+      return { nextBits: Q, ffInputList: Q.map(() => ({ EN: 0 })), tc: 0, note: 'Clock Disabled (EN=0)', glitches: [] };
+    }
+
+    switch (this.mode) {
+      case 'ff_lab': {
+        const res = this.ffs[0].computeNext(this.ffInputs, { pre: this.presetPin, clr: this.resetPin, en: this.enable });
+        nextBits = [res.nextQ];
+        ffInputList = [{ ...this.ffInputs, note: res.note, invalid: res.invalid }];
+        note = res.note;
+        break;
+      }
+
+      case 'async_up':
+      case 'async_down':
+      case 'async_updown': {
+        // Ripple model: stage 0 toggles on CLK; stage i toggles when stage i-1 transitions appropriately
+        let dir = this.mode === 'async_up' ? 1 : this.mode === 'async_down' ? 0 : this.direction;
+        if (this.activeFault === 'wrong_edge') dir = dir ? 0 : 1; // Wrong clock edge reverses count direction!
+
+        let current = [...Q];
+        // Stage 0 always toggles (J=K=1 or T=1)
+        const stageEvents = [];
+        let triggerNext = true;
+        for (let i = 0; i < n; i++) {
+          if (triggerNext) {
+            const oldBit = current[i];
+            const newBit = oldBit ^ 1;
+            current[i] = newBit;
+            ffInputList.push(this.ffType === 'JK' ? { J: 1, K: 1 } : { T: 1 });
+            if (i > 0) {
+              // Record intermediate ripple transient state before final settling
+              glitches.push({ stage: i, delayNs: i * this.t_pd, stateBin: [...current].reverse().join('') });
+            }
+            // For UP counter (neg-edge): falling edge 1->0 clocks next stage
+            // For DOWN counter (neg-edge): rising edge 0->1 (Qbar 1->0) clocks next stage
+            triggerNext = dir ? (oldBit === 1 && newBit === 0) : (oldBit === 0 && newBit === 1);
+          } else {
+            ffInputList.push(this.ffType === 'JK' ? { J: 1, K: 1, clk: 0 } : { T: 1, clk: 0 });
+          }
+        }
+        nextBits = current;
+        tc = dir ? (val === maxVal ? 1 : 0) : (val === 0 ? 1 : 0);
+        note = `Ripple ${dir ? 'UP' : 'DOWN'} (${val} -> ${parseInt([...nextBits].reverse().join(''), 2)})`;
+        break;
+      }
+
+      case 'sync_up':
+      case 'sync_down':
+      case 'sync_updown': {
+        const dir = this.mode === 'sync_up' ? 1 : this.mode === 'sync_down' ? 0 : this.direction;
+        for (let i = 0; i < n; i++) {
+          let toggle = 1;
+          for (let j = 0; j < i; j++) {
+            toggle = toggle & (dir ? Q[j] : (Q[j] ^ 1));
+          }
+          const nextQ = Q[i] ^ toggle;
+          nextBits[i] = nextQ;
+          if (this.ffType === 'T') ffInputList.push({ T: toggle });
+          else if (this.ffType === 'JK') ffInputList.push({ J: toggle, K: toggle });
+          else ffInputList.push({ D: nextQ });
+        }
+        tc = dir ? (val === maxVal ? 1 : 0) : (val === 0 ? 1 : 0);
+        note = `Sync ${dir ? 'UP' : 'DOWN'} (${val} -> ${parseInt([...nextBits].reverse().join(''), 2)})`;
+        break;
+      }
+
+      case 'modn':
+      case 'decade':
+      case 'programmable': {
+        const mod = Math.max(2, Math.min(64, this.modulus));
+        const dir = this.mode === 'programmable' ? this.direction : 1;
+        let nextVal;
+        if (this.activeFault === 'missing_reset') {
+          nextVal = (val + 1) & maxVal; // Ignores modulus reset!
+          note = `FAULT: Reset gate open — counting full MOD-${1 << n}`;
+        } else if (dir === 1) {
+          if (val >= mod - 1) {
+            nextVal = 0;
+            tc = 1;
+            if (this.resetMode === 'async') {
+              // Brief glitch to state `mod` before async NAND clear pulls to 0
+              glitches.push({ stage: 0, delayNs: this.t_pd, stateBin: mod.toString(2).padStart(n, '0') });
+            }
+            note = `Terminal Count (${mod - 1}) -> Reset to 0 (${this.resetMode.toUpperCase()})`;
+          } else {
+            nextVal = val + 1;
+            note = `MOD-${mod} Count (${val} -> ${nextVal})`;
+          }
+        } else {
+          if (val === 0 || val >= mod) {
+            nextVal = mod - 1;
+            tc = 1;
+            note = `Borrow -> Reload ${mod - 1}`;
+          } else {
+            nextVal = val - 1;
+            note = `MOD-${mod} Down (${val} -> ${nextVal})`;
+          }
+        }
+        for (let i = 0; i < n; i++) {
+          nextBits[i] = (nextVal >> i) & 1;
+          const t = Q[i] ^ nextBits[i];
+          if (this.ffType === 'T') ffInputList.push({ T: t });
+          else if (this.ffType === 'JK') ffInputList.push({ J: nextBits[i] && !Q[i] ? 1 : 0, K: !nextBits[i] && Q[i] ? 1 : 0 });
+          else ffInputList.push({ D: nextBits[i] });
+        }
+        break;
+      }
+
+      case 'ring': {
+        // Right-shifting ring counter: Q_{n-1} is MSB (leftmost), Q_0 is LSB (rightmost)
+        // Sequence: 1000 -> 0100 -> 0010 -> 0001 -> 1000
+        // D_{n-1} = Q_0 (feedback), D_i = Q_{i+1}
+        const fb = this.activeFault === 'broken_feedback' ? 0 : Q[0];
+        for (let i = 0; i < n - 1; i++) {
+          nextBits[i] = Q[i + 1];
+          ffInputList[i] = { D: Q[i + 1] };
+        }
+        nextBits[n - 1] = fb;
+        ffInputList[n - 1] = { D: fb };
+        const ones = nextBits.reduce((a, b) => a + b, 0);
+        note = ones === 1 ? `Ring Shift (FB=Q0=${fb})` : `Non-One-Hot State (${ones} ones active!)`;
+        break;
+      }
+
+      case 'johnson': {
+        // Twisted-ring Johnson counter: D_{n-1} = !Q_0, D_i = Q_{i+1}
+        // 4-bit sequence: 0000 -> 1000 -> 1100 -> 1110 -> 1111 -> 0111 -> 0011 -> 0001 -> 0000
+        const fb = this.activeFault === 'broken_feedback' ? Q[0] : (Q[0] ^ 1);
+        for (let i = 0; i < n - 1; i++) {
+          nextBits[i] = Q[i + 1];
+          ffInputList[i] = { D: Q[i + 1] };
+        }
+        nextBits[n - 1] = fb;
+        ffInputList[n - 1] = { D: fb };
+        note = `Johnson Shift (FB=!Q0=${fb})`;
+        break;
+      }
+
+      case 'siso':
+      case 'sipo': {
+        // Right-shifting: input enters MSB (index n-1), exits LSB (index 0)
+        const streamBit = this.serialStream.length > 0
+          ? (this.serialStream[this.streamIndex % this.serialStream.length] === '1' ? 1 : 0)
+          : this.serialInRight;
+        for (let i = 0; i < n - 1; i++) {
+          nextBits[i] = Q[i + 1];
+          ffInputList[i] = { D: Q[i + 1] };
+        }
+        nextBits[n - 1] = streamBit;
+        ffInputList[n - 1] = { D: streamBit };
+        note = `${this.mode.toUpperCase()} Shift In=${streamBit}, Out(Q0)=${Q[0]}`;
+        break;
+      }
+
+      case 'piso': {
+        if (this.pisoLoad) {
+          for (let i = 0; i < n; i++) {
+            nextBits[i] = (this.parallelIn >> i) & 1;
+            ffInputList[i] = { D: nextBits[i], LOAD: 1 };
+          }
+          note = `PISO Parallel Load (${this.parallelIn.toString(2).padStart(n, '0')})`;
+        } else if (this.direction === 1) {
+          // Shift Right (LSB out)
+          for (let i = 0; i < n - 1; i++) {
+            nextBits[i] = Q[i + 1];
+            ffInputList[i] = { D: Q[i + 1] };
+          }
+          nextBits[n - 1] = 0;
+          ffInputList[n - 1] = { D: 0 };
+          note = `PISO Shift Right -> Serial Out=${Q[0]}`;
+        } else {
+          // Shift Left (MSB out)
+          nextBits[0] = 0;
+          ffInputList[0] = { D: 0 };
+          for (let i = 1; i < n; i++) {
+            nextBits[i] = Q[i - 1];
+            ffInputList[i] = { D: Q[i - 1] };
+          }
+          note = `PISO Shift Left -> Serial Out=${Q[n - 1]}`;
+        }
+        break;
+      }
+
+      case 'pipo': {
+        for (let i = 0; i < n; i++) {
+          nextBits[i] = (this.parallelIn >> i) & 1;
+          ffInputList[i] = { D: nextBits[i] };
+        }
+        note = `PIPO Parallel Load (${this.parallelIn.toString(2).padStart(n, '0')})`;
+        break;
+      }
+
+      case 'shift_lr': {
+        const dir = this.direction; // 1 = Right, 0 = Left
+        if (dir === 1) {
+          // Right Shift
+          let msbIn = this.serialInRight;
+          if (this.shiftOpType === 'arithmetic') msbIn = Q[n - 1]; // Sign-bit replication
+          else if (this.shiftOpType === 'circular') msbIn = Q[0];
+          for (let i = 0; i < n - 1; i++) {
+            nextBits[i] = Q[i + 1];
+            ffInputList[i] = { D: Q[i + 1] };
+          }
+          nextBits[n - 1] = msbIn;
+          ffInputList[n - 1] = { D: msbIn };
+          note = `${this.shiftOpType.toUpperCase()} Shift Right (In=${msbIn}, Out=${Q[0]})`;
+        } else {
+          // Left Shift
+          let lsbIn = this.serialInLeft;
+          if (this.shiftOpType === 'circular') lsbIn = Q[n - 1];
+          else if (this.shiftOpType === 'arithmetic') lsbIn = 0;
+          nextBits[0] = lsbIn;
+          ffInputList[0] = { D: lsbIn };
+          for (let i = 1; i < n; i++) {
+            nextBits[i] = Q[i - 1];
+            ffInputList[i] = { D: Q[i - 1] };
+          }
+          const overflow = (this.shiftOpType === 'arithmetic' && Q[n - 1] !== nextBits[n - 1]) ? ' [SIGN OVERFLOW!]' : '';
+          note = `${this.shiftOpType.toUpperCase()} Shift Left (In=${lsbIn}, Out=${Q[n - 1]})${overflow}`;
+        }
+        break;
+      }
+
+      case 'universal': {
+        // S1 S0: 00 Hold, 01 Shift Right, 10 Shift Left, 11 Parallel Load
+        const sel = (this.usrS1 << 1) | this.usrS0;
+        if (sel === 0) {
+          nextBits = [...Q];
+          ffInputList = Q.map(b => ({ D: b, mode: 'HOLD' }));
+          note = 'USR S1S0=00: HOLD';
+        } else if (sel === 1) {
+          for (let i = 0; i < n - 1; i++) {
+            nextBits[i] = Q[i + 1];
+            ffInputList[i] = { D: Q[i + 1] };
+          }
+          nextBits[n - 1] = this.serialInRight;
+          ffInputList[n - 1] = { D: this.serialInRight };
+          note = `USR S1S0=01: SHIFT RIGHT (SR_in=${this.serialInRight})`;
+        } else if (sel === 2) {
+          nextBits[0] = this.serialInLeft;
+          ffInputList[0] = { D: this.serialInLeft };
+          for (let i = 1; i < n; i++) {
+            nextBits[i] = Q[i - 1];
+            ffInputList[i] = { D: Q[i - 1] };
+          }
+          note = `USR S1S0=10: SHIFT LEFT (SL_in=${this.serialInLeft})`;
+        } else {
+          for (let i = 0; i < n; i++) {
+            nextBits[i] = (this.parallelIn >> i) & 1;
+            ffInputList[i] = { D: nextBits[i] };
+          }
+          note = `USR S1S0=11: PARALLEL LOAD (${this.parallelIn.toString(2).padStart(n, '0')})`;
+        }
+        break;
+      }
+
+      case 'reg_transfer': {
+        // Source register shifts right into Destination register (serial) OR parallel copy
+        if (this.pisoLoad) {
+          // Parallel transfer Source -> Dest
+          nextBits = [...Q];
+          ffInputList = Q.map(b => ({ D: b }));
+          note = `Parallel Reg-to-Reg Transfer (${this.getBinaryStringMSBFirst()})`;
+        } else {
+          // Serial transfer: Q[0] enters destReg[n-1], source recirculates
+          for (let i = 0; i < n - 1; i++) {
+            nextBits[i] = Q[i + 1];
+            ffInputList[i] = { D: Q[i + 1] };
+          }
+          nextBits[n - 1] = Q[0];
+          ffInputList[n - 1] = { D: Q[0] };
+          note = `Serial Reg-to-Reg Transfer (Bit ${Q[0]} -> Dest)`;
+        }
+        break;
+      }
+    }
+
+    if (this.activeFault === 'stuck_q1_0' && n > 1) {
+      nextBits[1] = 0;
+      note += ' [FAULT: Q1 Stuck-at-0]';
+    }
+
+    return { nextBits, ffInputList, tc, note, glitches };
+  }
+
+  /**
+   * Advances simulation by ONE active clock edge using unified synchronous/ripple commit.
+   */
+  stepClock() {
+    const preBin = this.getBinaryStringMSBFirst();
+    const preOut = this.ffs[0] ? this.ffs[0].Q : 0;
+    const evalRes = this.evaluateNextState();
+
+    // Update destination register for reg_transfer
+    if (this.mode === 'reg_transfer' && !this.resetPin && this.enable) {
+      if (this.pisoLoad) {
+        this.destReg = this.ffs.map(f => f.Q);
+      } else {
+        const newDest = [...this.destReg];
+        for (let i = 0; i < newDest.length - 1; i++) newDest[i] = this.destReg[i + 1];
+        newDest[newDest.length - 1] = this.ffs[0].Q;
+        this.destReg = newDest;
+      }
+    }
+
+    // Commit all flip-flops atomically from pre-clock evaluation
+    for (let i = 0; i < this.ffs.length; i++) {
+      const inv = evalRes.ffInputList[i] && evalRes.ffInputList[i].invalid;
+      this.ffs[i].commit({ nextQ: evalRes.nextBits[i], invalid: inv });
+    }
+
+    this.clkCount++;
+    if (this.mode === 'siso' || this.mode === 'sipo') {
+      this.streamIndex++;
+    }
+    this.serialOutHistory.push(preOut);
+    this.lastEventNote = evalRes.note;
+    this.lastGlitches = evalRes.glitches || [];
+    this.recordSnapshot(evalRes.note, evalRes.glitches, preBin, evalRes.tc, evalRes.ffInputList);
+    return evalRes;
+  }
+
+  recordSnapshot(note = '', glitches = [], preBin = null, tc = 0, ffInputList = []) {
+    const bits = this.getStateBitsLSBFirst();
+    const bin = this.getBinaryStringMSBFirst();
+    const dec = this.getStateValue();
+    this.history.push({
+      clk: this.clkCount,
+      preBin: preBin || bin,
+      bin,
+      dec,
+      bits,
+      rst: this.resetPin,
+      pre: this.presetPin,
+      en: this.enable,
+      dir: this.direction,
+      tc,
+      serIn: (this.mode === 'siso' || this.mode === 'sipo')
+        ? (this.serialStream.length ? (this.serialStream[(Math.max(0, this.streamIndex - 1)) % this.serialStream.length] === '1' ? 1 : 0) : this.serialInRight)
+        : this.serialInRight,
+      serOut: ((this.mode === 'piso' || this.mode === 'shift_lr') && this.direction === 0) ? (bits[bits.length - 1] || 0) : (bits[0] || 0),
+      note,
+      glitches,
+      ffInputList
+    });
+    if (this.history.length > this.maxHistory) {
+      this.history.shift();
+    }
+  }
+
+  /**
+   * Computes Timing Metrics (Synchronous vs Ripple)
+   */
+  getTimingMetrics() {
+    const n = this.ffs.length;
+    const isRipple = ['async_up', 'async_down', 'async_updown'].includes(this.mode);
+    const tRipple = n * this.t_pd;
+    const tSyncPath = this.t_pd + this.t_comb + this.t_setup + this.t_skew;
+    const tRipplePath = tRipple + this.t_setup;
+    const fMaxSyncMHz = 1000 / tSyncPath;
+    const fMaxRippleMHz = 1000 / tRipplePath;
+    const fMaxMHz = isRipple ? fMaxRippleMHz : fMaxSyncMHz;
+    const tClkNs = 1e9 / Math.max(0.1, this.clkFreqHz);
+    return {
+      isRipple,
+      tRipple,
+      tSyncPath,
+      tRipplePath,
+      fMaxSyncMHz,
+      fMaxRippleMHz,
+      fMaxMHz,
+      tClkNs
+    };
+  }
+}
+
+/* ============================================================================
+   2. UNUSED-STATE & SELF-STARTING ANALYZER + AUTOMATIC EXCITATION DESIGNER
+   ============================================================================ */
+
+function analyzeUnusedStates(modN, forceRecovery = true) {
+  const n = Math.max(2, Math.ceil(Math.log2(modN)));
+  const totalStates = 1 << n;
+  const validStates = [];
+  const unusedStates = [];
+  for (let s = 0; s < totalStates; s++) {
+    if (s < modN) validStates.push(s);
+    else unusedStates.push(s);
+  }
+
+  const transitions = {};
+  for (let s = 0; s < totalStates; s++) {
+    if (s < modN) {
+      transitions[s] = (s + 1) % modN;
+    } else {
+      // If forceRecovery is true, unused states reset to 0;
+      // If don't-care minimization is simulated without recovery, some unused states can form an isolated lockout loop!
+      if (forceRecovery) {
+        transitions[s] = 0;
+      } else {
+        // Simulate a classic lockout cycle among unused states if >= 2 unused states exist
+        if (unusedStates.length >= 2 && s >= totalStates - 2) {
+          transitions[s] = (s === totalStates - 1) ? totalStates - 2 : totalStates - 1;
+        } else {
+          transitions[s] = 0;
+        }
+      }
+    }
+  }
+
+  // Verify every unused state reaches a valid state within totalStates steps
+  let allRecover = true;
+  const recoveryPaths = unusedStates.map(u => {
+    let curr = u;
+    const path = [u];
+    const seen = new Set([u]);
+    let recovered = false;
+    for (let step = 0; step < totalStates; step++) {
+      curr = transitions[curr];
+      path.push(curr);
+      if (curr < modN) {
+        recovered = true;
+        break;
+      }
+      if (seen.has(curr)) break;
+      seen.add(curr);
+    }
+    if (!recovered) allRecover = false;
+    return { start: u, path, recovered };
+  });
+
+  return { n, totalStates, validStates, unusedStates, transitions, allRecover, recoveryPaths };
+}
+
+function generateCounterDesignData(bits, mode, ffType, modN = null) {
+  const n = Math.min(4, Math.max(2, bits));
+  const total = 1 << n;
+  const mod = modN || total;
+  const rows = [];
+
+  for (let s = 0; s < total; s++) {
+    const isUnused = s >= mod;
+    let nextS;
+    if (mode === 'sync_down') nextS = (s - 1 + total) % total;
+    else if (mode === 'modn' || mode === 'decade') nextS = isUnused ? 0 : (s + 1) % mod;
+    else nextS = (s + 1) % total;
+
+    const qBits = Array.from({ length: n }, (_, i) => (s >> i) & 1);
+    const nBits = Array.from({ length: n }, (_, i) => (nextS >> i) & 1);
+    const exc = [];
+    for (let i = 0; i < n; i++) {
+      if (isUnused && (mode === 'modn' || mode === 'decade')) {
+        exc.push(ffType === 'JK' ? { J: 'X', K: 'X' } : ffType === 'T' ? { T: 'X' } : { D: 'X' });
+      } else {
+        exc.push(ExcitationTables[ffType](qBits[i], nBits[i]));
+      }
+    }
+    rows.push({
+      present: s,
+      presentBin: s.toString(2).padStart(n, '0'),
+      next: nextS,
+      nextBin: nextS.toString(2).padStart(n, '0'),
+      isUnused,
+      exc
+    });
+  }
+
+  // Analytical simplified equations for standard synchronous topologies
+  const equations = [];
+  if (mode === 'sync_up') {
+    for (let i = 0; i < n; i++) {
+      const prod = i === 0 ? '1' : Array.from({ length: i }, (_, j) => `Q${j}`).reverse().join(' · ');
+      if (ffType === 'T') equations.push(`T${i} = ${prod}`);
+      else if (ffType === 'JK') equations.push(`J${i} = K${i} = ${prod}`);
+      else equations.push(`D${i} = Q${i} ⊕ (${prod})`);
+    }
+  } else if (mode === 'sync_down') {
+    for (let i = 0; i < n; i++) {
+      const prod = i === 0 ? '1' : Array.from({ length: i }, (_, j) => `Q${j}'`).reverse().join(' · ');
+      if (ffType === 'T') equations.push(`T${i} = ${prod}`);
+      else if (ffType === 'JK') equations.push(`J${i} = K${i} = ${prod}`);
+      else equations.push(`D${i} = Q${i} ⊕ (${prod})`);
+    }
+  } else if (mode === 'sync_updown') {
+    for (let i = 0; i < n; i++) {
+      if (i === 0) {
+        equations.push(ffType === 'T' ? 'T0 = 1' : ffType === 'JK' ? 'J0 = K0 = 1' : 'D0 = Q0\'');
+      } else {
+        const upTerm = 'UP·' + Array.from({ length: i }, (_, j) => `Q${j}`).reverse().join('·');
+        const dnTerm = 'UP\'·' + Array.from({ length: i }, (_, j) => `Q${j}'`).reverse().join('·');
+        equations.push(ffType === 'T' ? `T${i} = ${upTerm} + ${dnTerm}` : ffType === 'JK' ? `J${i} = K${i} = ${upTerm} + ${dnTerm}` : `D${i} = Q${i} ⊕ (${upTerm} + ${dnTerm})`);
+      }
+    }
+  } else if ((mode === 'decade' || (mode === 'modn' && mod === 10)) && n === 4) {
+    if (ffType === 'JK') {
+      equations.push('J0 = 1, K0 = 1');
+      equations.push('J1 = Q3\'·Q0, K1 = Q0');
+      equations.push('J2 = Q1·Q0, K2 = Q1·Q0');
+      equations.push('J3 = Q2·Q1·Q0, K3 = Q0');
+    } else if (ffType === 'T') {
+      equations.push('T0 = 1');
+      equations.push('T1 = Q3\'·Q0');
+      equations.push('T2 = Q1·Q0');
+      equations.push('T3 = Q2·Q1·Q0 + Q3·Q0');
+    } else {
+      equations.push('D0 = Q0\'');
+      equations.push('D1 = Q3\'·Q1\'·Q0 + Q1·Q0\'');
+      equations.push('D2 = Q2 ⊕ (Q1·Q0)');
+      equations.push('D3 = Q3·Q0\' + Q2·Q1·Q0');
+    }
+  } else if (mode === 'async_up' || mode === 'async_down' || mode === 'async_updown') {
+    const dirLbl = mode === 'async_up' ? 'UP' : mode === 'async_down' ? 'DOWN' : 'UP/DOWN';
+    equations.push(`Ripple ${dirLbl}: ${ffType}0..${ffType}${n - 1} = 1 (Toggle Mode)`);
+    equations.push(`Stage 0: CLK0 = Master CLK; Stage i: CLKi = ${mode === 'async_down' ? "Q'(i-1) [neg-edge]" : "Q(i-1) [neg-edge]"}`);
+    equations.push(`Frequency Division: f(Qi) = f_CLK / 2^(i+1)`);
+    equations.push(`Worst-Case Ripple Delay: t_ripple ≈ ${n} · t_pd`);
+  } else if (mode === 'ring') {
+    equations.push(`Ring Counter (N = n = ${n} states, One-Hot Init)`);
+    equations.push(`Direct Feedback: D${n - 1} = Q0`);
+    equations.push(`Shift Chain: Di = Q(i+1) for i = 0..${n - 2}`);
+    equations.push(`Unused States: 2^${n} - ${n} = ${(1 << n) - n} (Not self-starting)`);
+  } else if (mode === 'johnson') {
+    equations.push(`Johnson (Twisted-Ring) Counter (N = 2n = ${2 * n} states)`);
+    equations.push(`Complemented Feedback: D${n - 1} = Q0'`);
+    equations.push(`Shift Chain: Di = Q(i+1) for i = 0..${n - 2}`);
+    equations.push(`Decoding: Each state decoded by 1 two-input AND gate`);
+  } else if (mode === 'siso' || mode === 'sipo') {
+    equations.push(`${mode.toUpperCase()} Shift Register (${n}-bit Right Shift)`);
+    equations.push(`Q${n - 1}⁺ = D_serial ; Qi⁺ = Q(i+1) for i = 0..${n - 2}`);
+    equations.push(`Propagation Delay: ${n} clock cycles (${n} / f_CLK)`);
+  } else if (mode === 'piso') {
+    equations.push(`PISO Register (${n}-bit Load/Shift)`);
+    equations.push(`LOAD=1: Qi⁺ = Pi (Parallel Load all ${n} bits)`);
+    equations.push(`SHIFT=1: Right → Qi⁺ = Q(i+1) | Left → Qi⁺ = Q(i-1)`);
+  } else if (mode === 'pipo') {
+    equations.push(`PIPO Storage Register (${n}-bit)`);
+    equations.push(`Qi⁺ = Pi simultaneously on active clock edge (1 CLK)`);
+  } else if (mode === 'shift_lr') {
+    equations.push(`Bidirectional Shift Register (${n}-bit)`);
+    equations.push(`Right (DIR=1): Qi⁺ = Q(i+1) | Left (DIR=0): Qi⁺ = Q(i-1)`);
+    equations.push(`Arith Right replicates MSB; Circular wraps Q0 ↔ Q${n - 1}`);
+  } else if (mode === 'universal') {
+    equations.push(`Universal Shift Register (${n} × 4:1 MUX + D-FF)`);
+    equations.push(`S1S0 = 00: Hold (Qi⁺ = Qi) | 01: Shift Right`);
+    equations.push(`S1S0 = 10: Shift Left | 11: Parallel Load (Qi⁺ = Pi)`);
+  } else if (mode === 'reg_transfer') {
+    equations.push(`Register-to-Register Data Transfer (${n}-bit)`);
+    equations.push(`Parallel: Dest ← Src in 1 CLK | Serial: ${n} CLKs via Q0 → Dest_MSB`);
+  } else if (mode === 'ff_lab') {
+    equations.push(`SR: Q⁺ = S + R'Q (S·R=0) | JK: Q⁺ = JQ' + K'Q`);
+    equations.push(`D: Q⁺ = D | T: Q⁺ = T ⊕ Q`);
+  } else {
+    // General Mod-N / Programmable reset equation
+    const resetBits = mod.toString(2).padStart(n, '0');
+    const activeOnes = [];
+    for (let i = 0; i < n; i++) {
+      if ((mod >> i) & 1) activeOnes.push(`Q${i}`);
+    }
+    equations.push(`Mod-${mod} requires n = ceil(log₂(${mod})) = ${n} FFs`);
+    equations.push(`First unwanted state: ${mod} (${resetBits}₂)`);
+    equations.push(`Async NAND Reset: CLR' = (${activeOnes.join(' · ')})'`);
+    equations.push(`Sync Reset on terminal count (${mod - 1}): TC = ${Array.from({ length: n }, (_, i) => ((mod - 1) >> i) & 1 ? `Q${i}` : `Q${i}'`).reverse().join('·')}`);
+  }
+
+  return { n, mod, rows, equations };
+}
+
+/* ============================================================================
+   3. AUTOMATED 19-CIRCUIT VALIDATION SUITE (Acceptance Criterion #27)
+   ============================================================================ */
+
+function runAutomatedValidationSuite() {
+  const results = [];
+  const check = (name, fn) => {
+    try {
+      const detail = fn();
+      results.push({ name, pass: true, detail });
+    } catch (err) {
+      results.push({ name, pass: false, detail: err.message });
+    }
+  };
+  const assertEq = (a, b, msg) => {
+    if (a !== b) throw new Error(`${msg}: expected ${b}, got ${a}`);
+  };
+
+  // 1. JK Flip-Flop
+  check('1. JK Flip-Flop (Hold/Set/Reset/Toggle)', () => {
+    const ff = new FlipFlopCore('JK', 'J0', 0);
+    ff.commit(ff.computeNext({ J: 1, K: 0 })); assertEq(ff.Q, 1, 'Set');
+    ff.commit(ff.computeNext({ J: 0, K: 0 })); assertEq(ff.Q, 1, 'Hold');
+    ff.commit(ff.computeNext({ J: 1, K: 1 })); assertEq(ff.Q, 0, 'Toggle');
+    ff.commit(ff.computeNext({ J: 0, K: 1 })); assertEq(ff.Q, 0, 'Reset');
+    return 'All 4 JK characteristic transitions verified';
+  });
+
+  // 2. D Flip-Flop
+  check('2. D Flip-Flop (Q_next = D + Async CLR/PRE)', () => {
+    const ff = new FlipFlopCore('D', 'D0', 0);
+    ff.commit(ff.computeNext({ D: 1 })); assertEq(ff.Q, 1, 'D=1');
+    ff.commit(ff.computeNext({ D: 0 })); assertEq(ff.Q, 0, 'D=0');
+    ff.commit(ff.computeNext({ D: 0 }, { pre: 1 })); assertEq(ff.Q, 1, 'PRE=1');
+    ff.commit(ff.computeNext({ D: 1 }, { clr: 1 })); assertEq(ff.Q, 0, 'CLR=1');
+    return 'D=0, D=1, PRE, CLR verified';
+  });
+
+  // 3. T Flip-Flop
+  check('3. T Flip-Flop (Q_next = T XOR Q)', () => {
+    const ff = new FlipFlopCore('T', 'T0', 0);
+    ff.commit(ff.computeNext({ T: 0 })); assertEq(ff.Q, 0, 'T=0');
+    ff.commit(ff.computeNext({ T: 1 })); assertEq(ff.Q, 1, 'T=1');
+    ff.commit(ff.computeNext({ T: 1 })); assertEq(ff.Q, 0, 'T=1 toggle back');
+    return 'T toggle & hold verified';
+  });
+
+  // 4. Async Up Counter (3-bit)
+  check('4. Asynchronous Up Counter (3-bit)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('async_up', { bits: 3, ffType: 'JK' });
+    const seq = [eng.getStateValue()];
+    for (let i = 0; i < 8; i++) { eng.stepClock(); seq.push(eng.getStateValue()); }
+    assertEq(seq.join(','), '0,1,2,3,4,5,6,7,0', 'Async up sequence');
+    return `Sequence: ${seq.join('→')}`;
+  });
+
+  // 5. Async Down Counter (3-bit)
+  check('5. Asynchronous Down Counter (3-bit)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('async_down', { bits: 3, ffType: 'JK' });
+    const seq = [eng.getStateValue()];
+    for (let i = 0; i < 8; i++) { eng.stepClock(); seq.push(eng.getStateValue()); }
+    assertEq(seq.join(','), '7,6,5,4,3,2,1,0,7', 'Async down sequence');
+    return `Sequence: ${seq.join('→')}`;
+  });
+
+  // 6. Sync Up Counter (4-bit)
+  check('6. Synchronous Up Counter (4-bit)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('sync_up', { bits: 4, ffType: 'T' });
+    for (let i = 0; i < 16; i++) {
+      assertEq(eng.getStateValue(), i, `Step ${i}`);
+      eng.stepClock();
+    }
+    assertEq(eng.getStateValue(), 0, 'Wrap to 0');
+    return '0→15→0 verified atomically';
+  });
+
+  // 7. Sync Down Counter (3-bit)
+  check('7. Synchronous Down Counter (3-bit)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('sync_down', { bits: 3, ffType: 'T' });
+    const seq = [eng.getStateValue()];
+    for (let i = 0; i < 8; i++) { eng.stepClock(); seq.push(eng.getStateValue()); }
+    assertEq(seq.join(','), '7,6,5,4,3,2,1,0,7', 'Sync down');
+    return `Sequence: ${seq.join('→')}`;
+  });
+
+  // 8. Synchronous Up/Down Counter
+  check('8. Synchronous Up/Down Counter', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('sync_updown', { bits: 3, direction: 1 });
+    eng.stepClock(); eng.stepClock(); // 0->1->2
+    assertEq(eng.getStateValue(), 2, 'Count up to 2');
+    eng.direction = 0;
+    eng.stepClock(); eng.stepClock(); // 2->1->0
+    assertEq(eng.getStateValue(), 0, 'Count down to 0');
+    return 'Direction reversal 0→2→0 verified';
+  });
+
+  // 9. Mod-5 Counter
+  check('9. Mod-5 Counter (3 FFs)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('modn', { modulus: 5 });
+    assertEq(eng.bits, 3, 'ceil(log2(5)) = 3');
+    const seq = [eng.getStateValue()];
+    for (let i = 0; i < 5; i++) { eng.stepClock(); seq.push(eng.getStateValue()); }
+    assertEq(seq.join(','), '0,1,2,3,4,0', 'Mod-5 sequence');
+    return `n=3 FFs, sequence ${seq.join('→')}`;
+  });
+
+  // 10. Mod-6 Counter
+  check('10. Mod-6 Counter (3 FFs)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('modn', { modulus: 6 });
+    const seq = [eng.getStateValue()];
+    for (let i = 0; i < 6; i++) { eng.stepClock(); seq.push(eng.getStateValue()); }
+    assertEq(seq.join(','), '0,1,2,3,4,5,0', 'Mod-6 sequence');
+    return `n=3 FFs, sequence ${seq.join('→')}`;
+  });
+
+  // 11. Mod-10 / Decade Counter
+  check('11. Mod-10 Decade Counter (BCD 0-9)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('decade', { modulus: 10 });
+    assertEq(eng.bits, 4, '4 FFs');
+    const seq = [eng.getStateValue()];
+    for (let i = 0; i < 10; i++) { eng.stepClock(); seq.push(eng.getStateValue()); }
+    assertEq(seq.join(','), '0,1,2,3,4,5,6,7,8,9,0', 'Decade sequence');
+    return `BCD 0→9→0 verified`;
+  });
+
+  // 12. Ring Counter (4-bit)
+  check('12. 4-bit Ring Counter (N = n = 4)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('ring', { bits: 4 });
+    const seq = [eng.getBinaryStringMSBFirst()];
+    for (let i = 0; i < 4; i++) { eng.stepClock(); seq.push(eng.getBinaryStringMSBFirst()); }
+    assertEq(seq.join(','), '1000,0100,0010,0001,1000', 'Ring sequence');
+    return `Sequence: ${seq.join('→')}`;
+  });
+
+  // 13. Johnson Counter (4-bit)
+  check('13. 4-bit Johnson Counter (N = 2n = 8)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('johnson', { bits: 4 });
+    const seq = [eng.getBinaryStringMSBFirst()];
+    for (let i = 0; i < 8; i++) { eng.stepClock(); seq.push(eng.getBinaryStringMSBFirst()); }
+    assertEq(seq.join(','), '0000,1000,1100,1110,1111,0111,0011,0001,0000', 'Johnson sequence');
+    return `8 unique states verified`;
+  });
+
+  // 14. SISO Register (4-bit)
+  check('14. 4-bit SISO Shift Register', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('siso', { bits: 4 });
+    eng.serialStream = '1011';
+    for (let i = 0; i < 4; i++) eng.stepClock();
+    // Entered 1, then 0, then 1, then 1 at MSB -> register holds 1101 (LSB=1 first entered)
+    assertEq(eng.getBinaryStringMSBFirst(), '1101', 'SISO state after 4 clks');
+    return '4-clock serial propagation verified (1101)';
+  });
+
+  // 15. SIPO Register (4-bit)
+  check('15. 4-bit SIPO Shift Register', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('sipo', { bits: 4 });
+    eng.serialStream = '1101';
+    for (let i = 0; i < 4; i++) eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '1011', 'SIPO parallel word');
+    return 'Serial-to-parallel assembly verified';
+  });
+
+  // 16. PISO Register (4-bit)
+  check('16. 4-bit PISO Shift Register', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('piso', { bits: 4, direction: 1 });
+    eng.parallelIn = 0b1010;
+    eng.pisoLoad = 1;
+    eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '1010', 'PISO parallel load');
+    eng.pisoLoad = 0;
+    eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '0101', 'PISO shift right');
+    return 'Parallel load (1010) + serial shift (0101) verified';
+  });
+
+  // 17. PIPO Register (4-bit)
+  check('17. 4-bit PIPO Register', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('pipo', { bits: 4 });
+    eng.parallelIn = 0b1101;
+    eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '1101', 'PIPO simultaneous load');
+    return 'Single-clock 4-bit parallel load verified';
+  });
+
+  // 18. Bidirectional Shift Register
+  check('18. Bidirectional Shift Register (Right & Left)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('shift_lr', { bits: 4, direction: 1 });
+    eng.setStateValue(0b1000);
+    eng.serialInRight = 0;
+    eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '0100', 'Shift right');
+    eng.direction = 0;
+    eng.serialInLeft = 1;
+    eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '1001', 'Shift left');
+    return 'Right (1000→0100) & Left (0100→1001) verified';
+  });
+
+  // 19. Universal Shift Register (S1 S0 = 00, 01, 10, 11)
+  check('19. Universal Shift Register (All 4 Modes)', () => {
+    const eng = new DigitalSimEngine();
+    eng.configure('universal', { bits: 4 });
+    // 11: Parallel Load
+    eng.usrS1 = 1; eng.usrS0 = 1; eng.parallelIn = 0b1010; eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '1010', 'USR Load');
+    // 00: Hold
+    eng.usrS1 = 0; eng.usrS0 = 0; eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '1010', 'USR Hold');
+    // 01: Shift Right (SR=1)
+    eng.usrS1 = 0; eng.usrS0 = 1; eng.serialInRight = 1; eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '1101', 'USR Shift Right');
+    // 10: Shift Left (SL=0)
+    eng.usrS1 = 1; eng.usrS0 = 0; eng.serialInLeft = 0; eng.stepClock();
+    assertEq(eng.getBinaryStringMSBFirst(), '1010', 'USR Shift Left');
+    return 'S1S0 11(Load)→00(Hold)→01(Right)→10(Left) verified';
+  });
+
+  return results;
+}
+
+/* ============================================================================
+   4. VERIFIED DATA BANKS (IC Datasheets, Notebook, Shortcuts, GATE PYQs/Bank)
+   ============================================================================ */
+
+const IC_DATABASE = [
+  {
+    part: 'SN74LS90',
+    category: 'Counter IC',
+    name: '4-Bit Decade (BCD) Ripple Counter',
+    pkg: '14-Pin DIP',
+    family: 'LS-TTL (VCC = 4.75V – 5.25V, Typ 5.0V)',
+    clkEdge: 'Negative-Edge (HIGH-to-LOW) on CLKA & CLKB',
+    desc: 'Contains an independent divide-by-2 (CLKA → QA) and divide-by-5 (CLKB → QB,QC,QD) section. Tie QA (Pin 12) to CLKB (Pin 1) for BCD 0–9 decade counting.',
+    pins: [
+      { n: 1, name: 'CLKB', fn: 'Clock input B (Mod-5)' },
+      { n: 2, name: 'R0(1)', fn: 'Master Reset 0 input 1 (Active HIGH)' },
+      { n: 3, name: 'R0(2)', fn: 'Master Reset 0 input 2 (Active HIGH)' },
+      { n: 4, name: 'NC', fn: 'No Connection' },
+      { n: 5, name: 'VCC', fn: '+5V Power Supply' },
+      { n: 6, name: 'R9(1)', fn: 'Master Set 9 input 1 (Active HIGH)' },
+      { n: 7, name: 'R9(2)', fn: 'Master Set 9 input 2 (Active HIGH)' },
+      { n: 8, name: 'QC', fn: 'Output C (Weight 4)' },
+      { n: 9, name: 'QB', fn: 'Output B (Weight 2)' },
+      { n: 10, name: 'GND', fn: 'Ground (0V)' },
+      { n: 11, name: 'QD', fn: 'Output D (MSB, Weight 8)' },
+      { n: 12, name: 'QA', fn: 'Output A (LSB, Weight 1)' },
+      { n: 13, name: 'NC', fn: 'No Connection' },
+      { n: 14, name: 'CLKA', fn: 'Clock input A (Mod-2)' }
+    ],
+    truth: 'R0(1)=R0(2)=H → 0000 | R9(1)=R9(2)=H → 1001 (9) | Otherwise counts BCD 0–9 on falling CLKA (with QA→CLKB).',
+    simType: 'decade'
+  },
+  {
+    part: 'SN74LS93',
+    category: 'Counter IC',
+    name: '4-Bit Binary Ripple Counter',
+    pkg: '14-Pin DIP',
+    family: 'LS-TTL (VCC = 4.75V – 5.25V)',
+    clkEdge: 'Negative-Edge on CLKA & CLKB',
+    desc: 'Divide-by-2 (CLKA → QA) + divide-by-8 (CLKB → QB,QC,QD). Tie QA (Pin 12) to CLKB (Pin 1) for full 4-bit MOD-16 binary ripple counting (0–15).',
+    pins: [
+      { n: 1, name: 'CLKB', fn: 'Clock B (Mod-8)' }, { n: 2, name: 'R0(1)', fn: 'Reset 1 (HIGH)' },
+      { n: 3, name: 'R0(2)', fn: 'Reset 2 (HIGH)' }, { n: 4, name: 'NC', fn: 'No Connect' },
+      { n: 5, name: 'VCC', fn: '+5V Supply' }, { n: 6, name: 'NC', fn: 'No Connect' },
+      { n: 7, name: 'NC', fn: 'No Connect' }, { n: 8, name: 'QC', fn: 'Output C (4)' },
+      { n: 9, name: 'QB', fn: 'Output B (2)' }, { n: 10, name: 'GND', fn: 'Ground' },
+      { n: 11, name: 'QD', fn: 'Output D (8)' }, { n: 12, name: 'QA', fn: 'Output A (1)' },
+      { n: 13, name: 'NC', fn: 'No Connect' }, { n: 14, name: 'CLKA', fn: 'Clock A (Mod-2)' }
+    ],
+    truth: 'R0(1)=R0(2)=H → 0000 | Otherwise counts 0000–1111 (MOD-16) on falling edge.',
+    simType: 'async_up'
+  },
+  {
+    part: 'SN74LS161A / 74LS163A',
+    category: 'Counter IC',
+    name: 'Synchronous 4-Bit Binary Counter (Async vs Sync Clear)',
+    pkg: '16-Pin DIP',
+    family: 'LS-TTL (VCC = 4.75V – 5.25V)',
+    clkEdge: 'Positive-Edge (LOW-to-HIGH) on CLK',
+    desc: 'Identical pinout! Key GATE distinction: 74LS161A has ASYNCHRONOUS active-LOW /CLR (Pin 1); 74LS163A has SYNCHRONOUS active-LOW /CLR (takes effect on next rising CLK). RCO = QA·QB·QC·QD·ENT.',
+    pins: [
+      { n: 1, name: '/CLR', fn: 'Clear (Async on 161A, Sync on 163A)' }, { n: 2, name: 'CLK', fn: 'Rising-edge Clock' },
+      { n: 3, name: 'A', fn: 'Parallel Data A (LSB)' }, { n: 4, name: 'B', fn: 'Parallel Data B' },
+      { n: 5, name: 'C', fn: 'Parallel Data C' }, { n: 6, name: 'D', fn: 'Parallel Data D (MSB)' },
+      { n: 7, name: 'ENP', fn: 'Count Enable Parallel' }, { n: 8, name: 'GND', fn: 'Ground' },
+      { n: 9, name: '/LOAD', fn: 'Sync Parallel Load (Active LOW)' }, { n: 10, name: 'ENT', fn: 'Count Enable Trickle' },
+      { n: 11, name: 'QD', fn: 'Output D (MSB)' }, { n: 12, name: 'QC', fn: 'Output C' },
+      { n: 13, name: 'QB', fn: 'Output B' }, { n: 14, name: 'QA', fn: 'Output A (LSB)' },
+      { n: 15, name: 'RCO', fn: 'Ripple Carry Out (QA·QB·QC·QD·ENT)' }, { n: 16, name: 'VCC', fn: '+5V Supply' }
+    ],
+    truth: '/CLR=L → 0000 | /LOAD=L → Sync Load D..A | ENP=ENT=H → Sync Count Up | Either Enable=L → Hold.',
+    simType: 'sync_up'
+  },
+  {
+    part: 'SN74LS192 / 74LS193',
+    category: 'Counter IC',
+    name: 'Synchronous 4-Bit Up/Down Counter (Dual Clock)',
+    pkg: '16-Pin DIP',
+    family: 'LS-TTL (VCC = 4.75V – 5.25V)',
+    clkEdge: 'Positive-Edge on UP or DOWN clock (inactive clock held HIGH)',
+    desc: '74LS192 is BCD Decade (0–9); 74LS193 is Binary (0–15). Features separate UP and DOWN clock pins, async active-HIGH CLR, async active-LOW /LOAD, and /CO (Carry) & /BO (Borrow) cascading outputs.',
+    pins: [
+      { n: 1, name: 'B', fn: 'Data B' }, { n: 2, name: 'QB', fn: 'Output B' },
+      { n: 3, name: 'QA', fn: 'Output A' }, { n: 4, name: 'DOWN', fn: 'Count Down Clock' },
+      { n: 5, name: 'UP', fn: 'Count Up Clock' }, { n: 6, name: 'QC', fn: 'Output C' },
+      { n: 7, name: 'QD', fn: 'Output D' }, { n: 8, name: 'GND', fn: 'Ground' },
+      { n: 9, name: 'D', fn: 'Data D' }, { n: 10, name: 'C', fn: 'Data C' },
+      { n: 11, name: '/LOAD', fn: 'Async Load (Active LOW)' }, { n: 12, name: '/CO', fn: 'Carry Out (Active LOW)' },
+      { n: 13, name: '/BO', fn: 'Borrow Out (Active LOW)' }, { n: 14, name: 'CLR', fn: 'Async Clear (Active HIGH)' },
+      { n: 15, name: 'A', fn: 'Data A' }, { n: 16, name: 'VCC', fn: '+5V Supply' }
+    ],
+    truth: 'CLR=H → 0000 | /LOAD=L → Load D..A | UP↑ (DOWN=H) → Increment | DOWN↑ (UP=H) → Decrement.',
+    simType: 'sync_updown'
+  },
+  {
+    part: 'SN74LS194A',
+    category: 'Shift Register IC',
+    name: '4-Bit Bidirectional Universal Shift Register',
+    pkg: '16-Pin DIP',
+    family: 'LS-TTL (VCC = 4.75V – 5.25V, Typ f_max 36 MHz)',
+    clkEdge: 'Positive-Edge (LOW-to-HIGH) on CLK',
+    desc: 'Classic GATE ECE universal shift register IC! Mode inputs S1, S0 select Hold (00), Shift Right (01), Shift Left (10), and Parallel Load (11). Direct overriding active-LOW /CLR.',
+    pins: [
+      { n: 1, name: '/CLR', fn: 'Async Clear (Active LOW)' }, { n: 2, name: 'SR', fn: 'Shift Right Serial In' },
+      { n: 3, name: 'A', fn: 'Parallel In A' }, { n: 4, name: 'B', fn: 'Parallel In B' },
+      { n: 5, name: 'C', fn: 'Parallel In C' }, { n: 6, name: 'D', fn: 'Parallel In D' },
+      { n: 7, name: 'SL', fn: 'Shift Left Serial In' }, { n: 8, name: 'GND', fn: 'Ground' },
+      { n: 9, name: 'S0', fn: 'Mode Select S0' }, { n: 10, name: 'S1', fn: 'Mode Select S1' },
+      { n: 11, name: 'CLK', fn: 'Rising-edge Clock' }, { n: 12, name: 'QD', fn: 'Output D' },
+      { n: 13, name: 'QC', fn: 'Output C' }, { n: 14, name: 'QB', fn: 'Output B' },
+      { n: 15, name: 'QA', fn: 'Output A' }, { n: 16, name: 'VCC', fn: '+5V Supply' }
+    ],
+    truth: '/CLR=L → 0000 | S1S0=00 Hold | 01 Shift Right (SR→QA→QD) | 10 Shift Left (SL→QD→QA) | 11 Parallel Load.',
+    simType: 'universal'
+  },
+  {
+    part: 'SN74LS164 / 74LS165',
+    category: 'Shift Register IC',
+    name: '8-Bit SIPO (164) & Parallel-Load PISO (165) Shift Registers',
+    pkg: '14-Pin (164) / 16-Pin (165) DIP',
+    family: 'LS-TTL (VCC = 4.75V – 5.25V)',
+    clkEdge: 'Positive-Edge Clocking',
+    desc: '74LS164: 8-bit SIPO with gated serial inputs (A & B) and async /CLR. 74LS165A: 8-bit PISO with async parallel load (SH/LD=LOW), clock inhibit (CLK INH via internal OR gate), and complementary serial outputs QH & /QH.',
+    pins: [
+      { n: 1, name: 'SH/LD', fn: 'Shift (H) / Parallel Load (L) [165]' }, { n: 2, name: 'CLK', fn: 'Clock Input' },
+      { n: 3, name: 'E', fn: 'Parallel In E' }, { n: 4, name: 'F', fn: 'Parallel In F' },
+      { n: 5, name: 'G', fn: 'Parallel In G' }, { n: 6, name: 'H', fn: 'Parallel In H' },
+      { n: 7, name: '/QH', fn: 'Complement Serial Out' }, { n: 8, name: 'GND', fn: 'Ground' },
+      { n: 9, name: 'QH', fn: 'Serial Out QH' }, { n: 10, name: 'SER', fn: 'Serial In' },
+      { n: 11, name: 'A', fn: 'Parallel In A' }, { n: 12, name: 'B', fn: 'Parallel In B' },
+      { n: 13, name: 'C', fn: 'Parallel In C' }, { n: 14, name: 'D', fn: 'Parallel In D' },
+      { n: 15, name: 'CLK_INH', fn: 'Clock Inhibit (Active HIGH)' }, { n: 16, name: 'VCC', fn: '+5V Supply' }
+    ],
+    truth: '74LS165A: SH/LD=L loads A..H asynchronously; SH/LD=H & CLK_INH=L shifts SER→QA→QH on rising CLK.',
+    simType: 'piso'
+  },
+  {
+    part: 'SN74LS595 / 74HC595',
+    category: 'Shift Register IC',
+    name: '8-Bit SIPO Shift Register with 3-State Output Storage Latch',
+    pkg: '16-Pin DIP',
+    family: 'LS-TTL (5V) / HC-CMOS (2V – 6V)',
+    clkEdge: 'Positive-Edge on SRCLK (Shift) & RCLK (Storage Latch)',
+    desc: 'Separates shift register clock (SRCLK) from output latch clock (RCLK) so data shifts invisibly and updates all 8 outputs simultaneously without ripple flicker. Pin 9 (QH\') cascades to next IC.',
+    pins: [
+      { n: 1, name: 'QB', fn: 'Output B' }, { n: 2, name: 'QC', fn: 'Output C' },
+      { n: 3, name: 'QD', fn: 'Output D' }, { n: 4, name: 'QE', fn: 'Output E' },
+      { n: 5, name: 'QF', fn: 'Output F' }, { n: 6, name: 'QG', fn: 'Output G' },
+      { n: 7, name: 'QH', fn: 'Output H' }, { n: 8, name: 'GND', fn: 'Ground' },
+      { n: 9, name: 'QH\'', fn: 'Serial Out (Cascade)' }, { n: 10, name: '/SRCLR', fn: 'Shift Reg Clear (Active L)' },
+      { n: 11, name: 'SRCLK', fn: 'Shift Register Clock' }, { n: 12, name: 'RCLK', fn: 'Storage Register Clock' },
+      { n: 13, name: '/OE', fn: 'Output Enable (Active L)' }, { n: 14, name: 'SER', fn: 'Serial Data Input' },
+      { n: 15, name: 'QA', fn: 'Output A' }, { n: 16, name: 'VCC', fn: 'Power Supply' }
+    ],
+    truth: 'SRCLK↑ shifts SER into shift register; RCLK↑ transfers shift register to 3-state output latch; /OE=H puts QA–QH in High-Z.',
+    simType: 'sipo'
+  },
+  {
+    part: 'SN74LS299',
+    category: 'Shift Register IC',
+    name: '8-Bit Universal Shift/Storage Register (3-State I/O)',
+    pkg: '20-Pin DIP',
+    family: 'LS-TTL (VCC = 4.75V – 5.25V)',
+    clkEdge: 'Positive-Edge Clocking',
+    desc: '8-bit multiplexed I/O universal shift register supporting Hold, Shift Right, Shift Left, and Parallel Load via S1/S0 mode inputs, with 3-state bus-compatible bidirectional pins A/QA through H/QH.',
+    pins: [
+      { n: 1, name: 'S0', fn: 'Mode Select S0' }, { n: 2, name: '/G1', fn: 'Output Enable 1' },
+      { n: 3, name: '/G2', fn: 'Output Enable 2' }, { n: 4, name: 'G/QG', fn: 'I/O G' },
+      { n: 5, name: 'E/QE', fn: 'I/O E' }, { n: 6, name: 'C/QC', fn: 'I/O C' },
+      { n: 7, name: 'A/QA', fn: 'I/O A' }, { n: 8, name: 'QA\'', fn: 'Cascade Out A' },
+      { n: 9, name: '/CLR', fn: 'Async Clear' }, { n: 10, name: 'GND', fn: 'Ground' },
+      { n: 11, name: 'SR', fn: 'Serial Right In' }, { n: 12, name: 'CLK', fn: 'Rising Clock' },
+      { n: 13, name: 'B/QB', fn: 'I/O B' }, { n: 14, name: 'D/QD', fn: 'I/O D' },
+      { n: 15, name: 'F/QF', fn: 'I/O F' }, { n: 16, name: 'H/QH', fn: 'I/O H' },
+      { n: 17, name: 'QH\'', fn: 'Cascade Out H' }, { n: 18, name: 'SL', fn: 'Serial Left In' },
+      { n: 19, name: 'S1', fn: 'Mode Select S1' }, { n: 20, name: 'VCC', fn: '+5V Supply' }
+    ],
+    truth: '/CLR=L → Clear | S1S0=00 Hold | 01 Shift Right | 10 Shift Left | 11 Parallel Load via multiplexed I/O bus.',
+    simType: 'universal'
+  }
+];
+
+const GATE_QUESTIONS = [
+  // VERIFIED GATE PYQ (Strictly separated from GATE-Style Practice)
+  {
+    id: 'PYQ-1',
+    isVerifiedPYQ: true,
+    source: 'GATE EC 2026 — Q.27 (Verified PYQ)',
+    topic: 'Ripple Counters',
+    type: 'MCQ',
+    marks: 1,
+    difficulty: 'Easy',
+    question: 'A binary ripple counter is designed to count from (0)₁₀ to (64)₁₀. What is the minimum number of flip-flops required to design this counter?',
+    options: ['6', '7', '8', '64'],
+    answer: '7',
+    shortcut: 'Count from 0 to 64 inclusive = 65 distinct states! N = 65 → n = ⌈log₂(65)⌉ = 7 (since 2⁶ = 64 < 65 ≤ 2⁷ = 128).',
+    solution: 'A common GATE trap is reading "64" and immediately picking 6. Because 0 is included, the total number of states is 64 - 0 + 1 = 65 states. With 6 flip-flops, max states = 2⁶ = 64 (0 to 63 only). Hence 7 flip-flops are required.'
+  },
+  // GATE-STYLE PRACTICE QUESTIONS (Clearly tagged as Practice, never invented PYQ years)
+  {
+    id: 'PRAC-1',
+    isVerifiedPYQ: false,
+    source: 'GATE-Style Practice — Counter Timing',
+    topic: 'Counter Timing',
+    type: 'NAT',
+    marks: 2,
+    difficulty: 'Medium',
+    question: 'A 4-bit asynchronous ripple counter is constructed using flip-flops each having a propagation delay t_pd = 25 ns. Neglecting setup time, what is the maximum safe clock frequency (in MHz) at which this ripple counter can operate without missing states?',
+    answer: '10',
+    tolerance: 0.1,
+    shortcut: 'f_max = 1 / (n · t_pd) = 1 / (4 × 25 ns) = 1 / 100 ns = 10 MHz.',
+    solution: 'In an n-bit ripple counter, the worst-case cumulative delay occurs when all n flip-flops toggle (e.g., 1111 → 0000). Total delay = n × t_pd = 4 × 25 ns = 100 ns. Therefore, T_clk(min) = 100 ns → f_max = 1 / 100×10⁻⁹ = 10 MHz.'
+  },
+  {
+    id: 'PRAC-2',
+    isVerifiedPYQ: false,
+    source: 'GATE-Style Practice — Synchronous Timing',
+    topic: 'Synchronous Counters',
+    type: 'NAT',
+    marks: 2,
+    difficulty: 'Medium',
+    question: 'A 4-bit synchronous binary counter uses flip-flops with t_CQ = 12 ns, t_setup = 5 ns, and combinational AND gate delay t_comb = 8 ns per stage (longest path has 1 gate delay). What is the maximum clock frequency (in MHz)?',
+    answer: '40',
+    tolerance: 0.1,
+    shortcut: 'T_min = t_CQ + t_comb + t_setup = 12 + 8 + 5 = 25 ns → f_max = 1000 / 25 = 40 MHz.',
+    solution: 'Unlike ripple counters, all flip-flops share a common clock. The critical path is from a flip-flop output (t_CQ = 12 ns) through the combinational gate (t_comb = 8 ns) to the next flip-flop input before its setup window (t_setup = 5 ns). T_min = 25 ns → f_max = 40 MHz.'
+  },
+  {
+    id: 'PRAC-3',
+    isVerifiedPYQ: false,
+    source: 'GATE-Style Practice — Ring & Johnson',
+    topic: 'Johnson Counters',
+    type: 'MCQ',
+    marks: 1,
+    difficulty: 'Easy',
+    question: 'A 5-bit Johnson (twisted-ring) counter is clocked with a 10 MHz square wave. What is the number of used states, unused states, and the output frequency at the last flip-flop Q₄?',
+    options: [
+      '10 used, 22 unused, f_out = 1 MHz',
+      '5 used, 27 unused, f_out = 2 MHz',
+      '10 used, 22 unused, f_out = 2 MHz',
+      '32 used, 0 unused, f_out = 312.5 kHz'
+    ],
+    answer: '10 used, 22 unused, f_out = 1 MHz',
+    shortcut: 'Johnson counter: N = 2n = 10 states; Unused = 2⁵ - 10 = 22; f_out = f_clk / (2n) = 10 MHz / 10 = 1 MHz.',
+    solution: 'For an n-bit Johnson counter, valid states = 2n = 10. Total possible states = 2⁵ = 32, leaving 32 - 10 = 22 unused states. Every output completes one full cycle (5 ones, 5 zeros → 50% duty cycle) every 2n = 10 clock pulses, so f_out = 10 MHz / 10 = 1 MHz.'
+  },
+  {
+    id: 'PRAC-4',
+    isVerifiedPYQ: false,
+    source: 'GATE-Style Practice — Mod-N Cascading',
+    topic: 'Mod-N Counters',
+    type: 'MCQ',
+    marks: 2,
+    difficulty: 'Medium',
+    question: 'A Mod-3 counter, a Mod-5 counter, and a Mod-4 counter are cascaded in series. If a 120 kHz clock is applied to the first stage, what is the output frequency of the final stage?',
+    options: ['2 kHz', '10 kHz', '1 kHz', '4 kHz'],
+    answer: '2 kHz',
+    shortcut: 'Overall Modulus = M₁ × M₂ × M₃ = 3 × 5 × 4 = 60. f_out = 120 kHz / 60 = 2 kHz.',
+    solution: 'Cascaded counters multiply their moduli: M_total = 3 × 5 × 4 = 60. Thus the final stage divides the input clock frequency by 60: f_out = 120 kHz / 60 = 2 kHz.'
+  },
+  {
+    id: 'PRAC-5',
+    isVerifiedPYQ: false,
+    source: 'GATE-Style Practice — SISO Shift Register',
+    topic: 'SISO & SIPO Registers',
+    type: 'NAT',
+    marks: 1,
+    difficulty: 'Easy',
+    question: 'An 8-bit SISO shift register is driven by a 2 MHz clock. How many microseconds (µs) of time delay does it introduce to a serial data bit passing from input to output?',
+    answer: '4',
+    tolerance: 0.05,
+    shortcut: 'Delay = n / f_clk = 8 / (2 MHz) = 4 µs.',
+    solution: 'Each flip-flop stage delays the serial bit by one clock period T_clk = 1 / 2 MHz = 0.5 µs. Across 8 stages, total delay = 8 × 0.5 µs = 4 µs.'
+  },
+  {
+    id: 'PRAC-6',
+    isVerifiedPYQ: false,
+    source: 'GATE-Style Practice — PISO/SIPO Clock Cycles',
+    topic: 'Register Operations',
+    type: 'MCQ',
+    marks: 2,
+    difficulty: 'Medium',
+    question: 'To load an 8-bit word into an 8-bit SISO register and completely shift it out serially (so all 8 bits appear sequentially at the serial output), how many total clock pulses are required (assuming the first bit is available after the 8th pulse)?',
+    options: ['8 clock pulses', '15 clock pulses', '16 clock pulses', '7 clock pulses'],
+    answer: '15 clock pulses',
+    shortcut: 'Serial-in takes n pulses (8th pulse places bit-0 at output); remaining (n-1) = 7 pulses shift out the rest → 2n - 1 = 15 pulses.',
+    solution: 'Loading 8 bits serially requires n = 8 clock pulses, at which point the first bit is already present at the serial output. Shifting out the remaining 7 bits requires n - 1 = 7 additional clock pulses. Total = 2n - 1 = 15 clock pulses.'
+  },
+  {
+    id: 'PRAC-7',
+    isVerifiedPYQ: false,
+    source: 'GATE-Style Practice — Universal Shift Register',
+    topic: 'Universal Shift Registers',
+    type: 'MSQ',
+    marks: 2,
+    difficulty: 'Medium',
+    question: 'Which of the following statements are TRUE for a 4-bit Universal Shift Register (such as SN74LS194A) with mode controls S1, S0?',
+    options: [
+      'It requires four 4×1 multiplexers feeding four D flip-flops',
+      'S1=0, S0=0 holds the current register state on active clock edges',
+      'S1=1, S0=1 performs synchronous parallel loading',
+      'It cannot perform bidirectional shifting without external gates'
+    ],
+    answer: [
+      'It requires four 4×1 multiplexers feeding four D flip-flops',
+      'S1=0, S0=0 holds the current register state on active clock edges',
+      'S1=1, S0=1 performs synchronous parallel loading'
+    ],
+    shortcut: 'A 4-bit USR uses 4 × (4:1 MUX + D-FF) for Hold (00), Right (01), Left (10), and Parallel Load (11).',
+    solution: 'Options A, B, and C are correct. Option D is false because bidirectional shifting (Shift Right on 01, Shift Left on 10) is natively built into the 4:1 MUX input routing.'
+  },
+  {
+    id: 'PRAC-8',
+    isVerifiedPYQ: false,
+    source: 'GATE-Style Practice — Ring Counter Lockup',
+    topic: 'Ring Counters',
+    type: 'MCQ',
+    marks: 1,
+    difficulty: 'Easy',
+    question: 'A 4-bit conventional Ring Counter (D₃ = Q₀) is accidentally initialized to 0000 instead of a one-hot state. What will be its state after 100 clock pulses?',
+    options: ['0000 (Locked out)', '1000', '0001', '1111'],
+    answer: '0000 (Locked out)',
+    shortcut: 'Conventional ring counter is NOT self-starting: 0000 shifts 0 into D₃ forever.',
+    solution: 'Because feedback is direct (D₃ = Q₀ = 0), every clock pulse shifts 0s across all stages. The counter remains permanently stuck in 0000 unless preset/clear initializes a valid one-hot state or self-correcting NOR feedback D₃ = (Q₃+Q₂+Q₁)\' is used.'
+  }
+];
+
+const SHORTCUT_ITEMS = [
+  { cat: 'Counters', title: 'Minimum Flip-Flops for Mod-N', formula: 'n = ⌈log₂(N)⌉', trap: 'Counting 0 to M inclusive has N = M + 1 states (e.g., 0 to 64 → 65 states → 7 FFs, not 6!).', verify: 'Check 2^(n-1) < N ≤ 2^n.' },
+  { cat: 'Counters', title: 'Ripple Counter Frequency Division', formula: 'f(Qᵢ) = f_CLK / 2^(i+1)', trap: 'Indexing! Q₀ is divide-by-2 (i=0), Q₃ is divide-by-16 (i=3).', verify: 'Count total stages from CLK input to tapped output.' },
+  { cat: 'Counters', title: 'Ripple vs Sync Max Frequency', formula: 'Ripple: 1/(n·t_pd + t_su) | Sync: 1/(t_CQ + t_comb + t_su)', trap: 'Forgetting setup time t_su or gate delay t_comb when specified in GATE NATs.', verify: 'Check units: 1 / (ns) = GHz = 1000 MHz.' },
+  { cat: 'Counters', title: 'Ripple Up vs Down Edge Rule', formula: 'Neg-Edge + Q→CLK = UP | Pos-Edge + Q→CLK = DOWN', trap: 'Assuming Q→CLK is always UP! Polarity of edge flips UP/DOWN.', verify: 'Trace 1st transition from 00: if Q₀ goes 0→1, does that trigger Q₁?' },
+  { cat: 'Counters', title: 'Ring vs Johnson States', formula: 'Ring: N = n | Johnson: N = 2n', trap: 'Unused states = 2ⁿ - N. Ring has 2ⁿ - n unused; Johnson has 2ⁿ - 2n unused.', verify: '4-bit Ring = 4 states (12 unused); 4-bit Johnson = 8 states (8 unused).' },
+  { cat: 'Counters', title: 'Cascaded Moduli', formula: 'M_total = M₁ × M₂ × ... × M_k', trap: 'Adding moduli instead of multiplying them!', verify: 'Mod-2 + Mod-5 in 74LS90 gives Mod-10, not Mod-7.' },
+  { cat: 'Registers', title: 'SISO Time Delay', formula: 't_delay = n × T_CLK = n / f_CLK', trap: 'Confusing clock pulses to enter (n) vs shift completely out (2n - 1).', verify: 'For n=4 at 1 MHz: 4 µs delay.' },
+  { cat: 'Registers', title: 'SIPO / PISO / PIPO Cycles', formula: 'SIPO: n clks | PISO: 1 load + (n-1) shifts | PIPO: 1 clk', trap: 'In PISO, the first bit is ALREADY at the output right after parallel load!', verify: 'Trace 4-bit PISO: load at clk 1 (LSB out immediately), 3 more shifts for remaining 3 bits.' },
+  { cat: 'Registers', title: 'Arithmetic Shift Operations', formula: 'Left Shift ×2 | Right Shift ÷2 (Sign-Bit Replicated)', trap: 'Arithmetic right shift preserves MSB (sign bit), logical right shift fills 0.', verify: '1100 (-4 in 4-bit 2\'s comp) >> arith = 1110 (-2).' },
+  { cat: 'Registers', title: 'Universal Shift Register (74LS194)', formula: 'S1S0: 00=Hold, 01=Right, 10=Left, 11=Load', trap: 'Swapping 01 and 10! Remember 01 (1) = Right, 10 (2) = Left.', verify: 'Requires n four-to-one (4:1) multiplexers + n D flip-flops.' }
+];
+
+const NOTEBOOK_TOPICS = [
+  {
+    section: 'Counter Fundamentals',
+    title: '1. Flip-Flop Characteristic & Excitation Equations',
+    formula: 'SR: Q⁺ = S + R\'Q (SR=0)  |  JK: Q⁺ = JQ\' + K\'Q  |  D: Q⁺ = D  |  T: Q⁺ = T ⊕ Q',
+    vars: 'Q = Present State, Q⁺ = Next State after active clock edge, S/R/J/K/D/T = synchronous inputs.',
+    derivation: 'Derived directly from next-state K-maps of each flip-flop. Excitation tables invert the characteristic table to answer: "What input causes Q → Q⁺?"',
+    example: 'To transition JK FF from Q=0 to Q⁺=1, we can either Set (J=1, K=0) or Toggle (J=1, K=1) → hence J=1, K=X (Don\'t Care).',
+    shortcut: 'JK excitation has the most Don\'t Cares (X), yielding minimal combinational gates in synchronous counters.',
+    mistake: 'Forgetting S=1, R=1 is invalid (forbidden) in active-high SR flip-flops, or ignoring async CLR/PRE priority.'
+  },
+  {
+    section: 'Asynchronous Counters',
+    title: '2. Ripple Counter Delay & Frequency Division',
+    formula: 'f(Qᵢ) = f_CLK / 2^(i+1)   |   t_ripple ≈ n · t_pd   |   f_max ≤ 1 / (n·t_pd + t_setup)',
+    vars: 'n = number of flip-flop stages, t_pd = clock-to-Q propagation delay per stage, t_setup = flip-flop setup time.',
+    derivation: 'Stage 0 toggles on every active clock edge (÷2). Stage i is clocked by stage i-1, so transitions ripple sequentially. Worst-case delay happens at 11...1 → 00...0 where all n stages toggle in series.',
+    example: '4-bit ripple counter with t_pd = 20 ns, t_setup = 10 ns: t_ripple = 80 ns, T_min = 90 ns → f_max = 11.11 MHz.',
+    shortcut: 'Neg-edge FF with Q→CLK counts UP; Pos-edge FF with Q→CLK counts DOWN.',
+    mistake: 'Assuming transient intermediate states (decoding glitches) don\'t occur—ripple counters briefly pass through false states during cascading!'
+  },
+  {
+    section: 'Synchronous Counters',
+    title: '3. Synchronous Up/Down Toggle Equations & f_max',
+    formula: 'UP: Tᵢ = Π(j=0..i-1) Qⱼ   |   DOWN: Tᵢ = Π(j=0..i-1) Qⱼ\'   |   T_CLK ≥ t_CQ + t_comb + t_setup',
+    vars: 'Tᵢ = Toggle input of stage i, t_CQ = clock-to-Q delay, t_comb = longest combinational gate path.',
+    derivation: 'In binary counting, bit i toggles if and only if all lower bits (0 to i-1) are 1 (for UP) or 0 (for DOWN). All FFs share a single clock, eliminating cumulative ripple delay.',
+    example: '3-bit Sync Up Counter: T₀ = 1, T₁ = Q₀, T₂ = Q₁·Q₀. With t_CQ=15ns, t_AND=10ns, t_su=5ns → f_max = 1000/30 = 33.33 MHz.',
+    shortcut: 'Synchronous f_max is independent of n (assuming parallel carry look-ahead AND gates).',
+    mistake: 'Updating stage i+1 using the NEW value of stage i instead of pre-clock values during hand simulation!'
+  },
+  {
+    section: 'Specialized Counters',
+    title: '4. Mod-N, Ring & Johnson Counters',
+    formula: 'Mod-N: n = ⌈log₂N⌉   |   Ring: N = n (Dₙ₋₁ = Q₀)   |   Johnson: N = 2n (Dₙ₋₁ = Q₀\')',
+    vars: 'N = Modulus (unique valid states), n = number of flip-flops.',
+    derivation: 'Truncated Mod-N resets upon reaching state N (async NAND clear) or state N-1 (sync clear). Ring circulates a single 1 (one-hot). Johnson feeds back inverted Q₀\', filling with 1s then 0s.',
+    example: '4-bit Johnson counter has 2×4 = 8 states (0000→1000→1100→1110→1111→0111→0011→0001) and 16-8 = 8 unused states.',
+    shortcut: 'Each Johnson state can be decoded with just ONE 2-input AND gate regardless of n!',
+    mistake: 'Claiming a Mod-N or Ring counter is self-starting without verifying every single unused state converges to the valid loop.'
+  },
+  {
+    section: 'Shift Registers',
+    title: '5. SISO, SIPO, PISO, PIPO & Universal Shift Registers',
+    formula: 'Right Shift: Qᵢ⁺ = Qᵢ₊₁, Qₙ₋₁⁺ = D_in   |   T_serial = n / f_CLK   |   T_parallel = 1 / f_CLK',
+    vars: 'n = register bit width, S1 S0 = Universal Shift Register mode select bits.',
+    derivation: 'Cascading n D-flip-flops shifts 1 bit per active clock edge. Adding a 4:1 MUX before each D input yields the Universal Shift Register: S1S0 = 00(Hold), 01(Right), 10(Left), 11(Parallel Load).',
+    example: '16-bit serial transfer at 4 MHz takes 16 / 4 MHz = 4 µs; parallel transfer takes 1 / 4 MHz = 0.25 µs (16× faster).',
+    shortcut: 'SISO total pulses for complete in+out = 2n - 1; SIPO = n; PISO = n (1 load + n-1 shifts); PIPO = 1.',
+    mistake: 'Reversing bit order (MSB vs LSB) between schematic and state table.'
+  }
+];
+
+const FAULT_SCENARIOS = [
+  { id: 'none', name: 'Healthy Circuit (No Fault)', symptom: 'Normal expected state transitions and timing.', cause: 'All clocks, feedback lines, and reset gates intact.', diag: 'Verify Q₀..Qₙ toggle per truth table.', fix: 'None needed.' },
+  { id: 'stuck_clk', name: 'Fault 1: Clock Line Stuck-at-0', symptom: 'Counter/Register output frozen; CLK count increments externally but Q outputs never change.', cause: 'Broken clock trace, clock enable tied LOW, or shorted clock driver.', diag: 'Probe CLK pin at FF0 on Logic Analyzer; compare against master generator.', fix: 'Restore clock connection and verify EN=1.' },
+  { id: 'wrong_edge', name: 'Fault 2: Inverted Clock Polarity (Ripple)', symptom: 'Async Up counter counts DOWN (or Down counter counts UP).', cause: 'Using positive-edge FFs with Q→CLK instead of negative-edge FFs (or vice versa).', diag: 'Observe Q₁ transition relative to Q₀ rising vs falling edge on waveform.', fix: 'Switch to complementary output Q̄→CLK or match FF edge triggering.' },
+  { id: 'missing_reset', name: 'Fault 3: Open Mod-N Reset NAND Gate', symptom: 'Decade/Mod-N counter ignores modulus and counts all the way to 2ⁿ-1 (e.g., 0→15 instead of 0→9).', cause: 'Feedback NAND gate output disconnected from /CLR pin.', diag: 'Check /CLR pulse when state hits N (e.g., 1010 for BCD).', fix: 'Reconnect NAND gate output (Q₃·Q₁)\' to asynchronous /CLR.' },
+  { id: 'broken_feedback', name: 'Fault 4: Broken Ring/Johnson Feedback', symptom: 'Ring counter shifts all 0s after n clocks; Johnson counter fails to invert feedback.', cause: 'Open feedback wire from Q₀/Q₀\' back to D_(n-1).', diag: 'Inspect D_(n-1) input trace on Logic Analyzer.', fix: 'Restore direct feedback (Ring) or inverted Q₀\' feedback (Johnson).' },
+  { id: 'stuck_q1_0', name: 'Fault 5: Stage Q₁ Output Stuck-at-0', symptom: 'Bit 1 remains permanently 0; sequence skips all states where Q₁=1 (e.g., 0,1,0,1 or 0,1,4,5).', cause: 'Short to GND on Q₁ output pin or blown FF1 output driver.', diag: 'Step clock and inspect Observation Table column Q₁.', fix: 'Isolate Q₁ node from GND and replace damaged FF1.' }
+];
+
+/* ============================================================================
+   5. MODULE REGISTRY (Maps all 26 Prompt Modules cleanly into 15 Lab Views)
+   ============================================================================ */
+
+const MODULES = [
+  { id: 'ff_lab', cat: 'Part A — Counters', label: '1. Flip-Flop & Counter Basics', mode: 'ff_lab', type: 'sim', subtitle: 'SR, JK, D, T Flip-Flop Lab with characteristic/excitation tables, invalid SR detection & binary counting.' },
+  { id: 'async_counters', cat: 'Part A — Counters', label: '2. Asynchronous (Ripple) Counters', mode: 'async_up', type: 'sim', subtitle: '2–8 bit Ripple Up, Down, Up/Down counters, frequency division (f/2ⁿ) & practical ripple delay glitches.' },
+  { id: 'sync_counters', cat: 'Part A — Counters', label: '3. Synchronous & FF Design Studio', mode: 'sync_up', type: 'sim', subtitle: 'Simultaneous-clock Up/Down counters + automatic JK/D/T Excitation Table, K-Map & Boolean Designer.' },
+  { id: 'modn_decade', cat: 'Part A — Counters', label: '4. Mod-N, Decade & Self-Starting', mode: 'decade', type: 'sim', subtitle: 'Custom Mod-N (3–60), BCD Decade, Programmable Counter & Unused-State Fault Recovery verification.' },
+  { id: 'ring_johnson', cat: 'Part A — Counters', label: '5. Ring & Johnson Counters', mode: 'ring', type: 'sim', subtitle: 'One-hot Ring (N=n, lockup demo) & Twisted-Ring Johnson (N=2n, decoding) + side-by-side comparison.' },
+  { id: 'timing_perf', cat: 'Part A — Counters', label: '6. Timing & f_max Analyzer', mode: 'sync_up', type: 'specialized', subtitle: 'Synchronous vs Asynchronous f_max vs stages graph, setup/hold/skew violation checker & timing budgets.' },
+  { id: 'reg_basic', cat: 'Part B — Registers', label: '7. SISO, SIPO, PISO & PIPO Lab', mode: 'siso', type: 'sim', subtitle: '4–16 bit serial/parallel shift registers with live bit-stream injection, load/shift priority & timing.' },
+  { id: 'reg_shift_usr', cat: 'Part B — Registers', label: '8. Bidirectional & Universal Shift Reg', mode: 'universal', type: 'sim', subtitle: 'Left/Right, Logical/Arithmetic/Circular shifts, S1S0 Universal Shift Register & Reg-to-Reg Data Transfer.' },
+  { id: 'circuit_builder', cat: 'Interactive Tools', label: '9. Digital Circuit Builder', mode: 'builder', type: 'specialized', subtitle: 'Drag-and-drop Flip-Flops, Logic Gates, Clock, Switches, LEDs & 7-Seg with live netlist wiring & presets.' },
+  { id: 'ic_lab', cat: 'Interactive Tools', label: '10. Digital IC Lab (74LS Series)', mode: 'ic_lab', type: 'specialized', subtitle: 'Verified datasheet pinouts & live simulations for 74LS90, 74LS93, 74LS161A/163A, 74LS192/193, 74LS194A, 74LS595, 74LS299.' },
+  { id: 'notebook', cat: 'GATE ECE Prep', label: '11. Handwritten Formula Notebook', mode: 'notebook', type: 'specialized', subtitle: 'Professor-style handwritten engineering notes with selectable formulas, derivations, examples & traps.' },
+  { id: 'shortcuts', cat: 'GATE ECE Prep', label: '12. GATE Shortcut Master', mode: 'shortcuts', type: 'specialized', subtitle: 'Rapid exam formulas, common traps, and instant verification techniques for Counters & Registers.' },
+  { id: 'gate_pyq', cat: 'GATE ECE Prep', label: '13. GATE PYQ & Mock Engine', mode: 'gate_pyq', type: 'specialized', subtitle: 'Verified GATE PYQs separated from GATE-style MCQ/MSQ/NAT practice with timed test & weak-topic analytics.' },
+  { id: 'troubleshoot', cat: 'Lab Utilities', label: '14. Troubleshooting & Fault Lab', mode: 'troubleshoot', type: 'specialized', subtitle: 'Inject real hardware faults into the live simulation engine and diagnose via Logic Analyzer waveforms.' },
+  { id: 'report_gen', cat: 'Lab Utilities', label: '15. Experiment Report Generator', mode: 'report_gen', type: 'specialized', subtitle: 'Auto-generate 21-section Technical or Handwritten Lab Reports from live simulated observation tables.' }
+];
+
+/* ============================================================================
+   6. APPLICATION STATE & RENDERING CONTROLLERS
+   ============================================================================ */
+
+const sim = new DigitalSimEngine();
+let activeModuleId = 'ff_lab';
+let activeSubView = 'sim'; // sim, theory, stateDiag, obs
+let runTimer = null;
+let timingChartInstance = null;
+let selectedICIndex = 0;
+
+// Quiz State
+let quizFilter = 'ALL';
+let quizAnswers = {};
+let quizSubmitted = false;
+let quizTimerSec = 0;
+let quizInterval = null;
+
+// Circuit Builder State
+let builderNodes = [];
+let builderWires = [];
+let builderSelectedPort = null;
+let builderDragging = null;
+let builderDragOffset = { x: 0, y: 0 };
+let builderClkState = 0;
+
+function showToast(msg) {
+  const el = document.getElementById('toastBox');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+
+/* ---------- SIDEBAR NAVIGATION ---------- */
+function renderSidebar(filterText = '') {
+  const nav = document.getElementById('moduleNavList');
+  const q = filterText.trim().toLowerCase();
+  const grouped = {};
+  MODULES.forEach(m => {
+    if (q && !m.label.toLowerCase().includes(q) && !m.subtitle.toLowerCase().includes(q)) return;
+    if (!grouped[m.cat]) grouped[m.cat] = [];
+    grouped[m.cat].push(m);
+  });
+
+  nav.innerHTML = Object.entries(grouped).map(([cat, list]) => `
+    <div class="pt-2 pb-1 px-2 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">${cat}</div>
+    ${list.map(m => `
+      <button data-mod="${m.id}" class="nav-btn w-full text-left px-2.5 py-2 rounded-md transition hover:bg-slate-200/60 dark:hover:bg-slate-800/70 ${m.id === activeModuleId ? 'active' : ''}">
+        ${m.label}
+      </button>
+    `).join('')}
+  `).join('');
+
+  nav.querySelectorAll('button[data-mod]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectModule(btn.dataset.mod);
+      if (window.innerWidth < 1024) {
+        document.getElementById('moduleSidebar').classList.add('hidden');
+      }
+    });
+  });
+}
+
+function selectModule(modId) {
+  stopSimulation();
+  activeModuleId = modId;
+  activeSubView = 'sim';
+  const mod = MODULES.find(m => m.id === modId) || MODULES[0];
+
+  document.getElementById('modCategoryBadge').textContent = mod.cat;
+  document.getElementById('modTitle').textContent = mod.label;
+  document.getElementById('modSubtitle').textContent = mod.subtitle;
+
+  renderSidebar(document.getElementById('moduleSearch').value);
+
+  const stdLayout = document.getElementById('standardLabLayout');
+  const specLayout = document.getElementById('specializedLabLayout');
+  const bottomPanel = document.getElementById('bottomAnalyzerPanel');
+
+  if (mod.type === 'sim') {
+    stdLayout.classList.remove('hidden');
+    specLayout.classList.add('hidden');
+    bottomPanel.classList.remove('hidden');
+    sim.activeFault = 'none';
+    sim.configure(mod.mode);
+    updateSubTabButtons();
+    renderControlsForModule(modId);
+    renderAllSimViews();
+  } else {
+    stdLayout.classList.add('hidden');
+    specLayout.classList.remove('hidden');
+    bottomPanel.classList.toggle('hidden', !['troubleshoot'].includes(modId));
+    renderSpecializedModule(modId);
+  }
+}
+
+function updateSubTabButtons() {
+  const map = { sim: 'btnViewSim', theory: 'btnViewTheory', stateDiag: 'btnViewStateDiag', obs: 'btnViewObs' };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (k === activeSubView) {
+      el.className = 'subtab-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-600 text-white';
+    } else {
+      el.className = 'subtab-btn px-2.5 py-1 rounded-md text-xs font-medium lab-subtle';
+    }
+  });
+}
+
+/* ---------- LEFT PANEL CONTROLS ---------- */
+function renderControlsForModule(modId) {
+  const box = document.getElementById('dynamicControls');
+  let html = '';
+
+  if (modId === 'ff_lab') {
+    html += `
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Flip-Flop Type</label>
+        <div class="grid grid-cols-4 gap-1">
+          ${['SR', 'JK', 'D', 'T'].map(t => `<button data-ff="${t}" class="ff-type-btn py-1.5 rounded font-mono font-bold border ${sim.ffType === t ? 'bg-sky-600 text-white border-sky-500' : 'lab-subtle'}">${t}</button>`).join('')}
+        </div>
+      </div>
+      <div class="lab-subtle rounded-lg p-2.5 space-y-2">
+        <div class="text-[11px] font-semibold text-sky-500">Synchronous Inputs</div>
+        ${sim.ffType === 'SR' ? renderToggleRow('S (Set)', 'S', sim.ffInputs.S) + renderToggleRow('R (Reset)', 'R', sim.ffInputs.R) : ''}
+        ${sim.ffType === 'JK' ? renderToggleRow('J Input', 'J', sim.ffInputs.J) + renderToggleRow('K Input', 'K', sim.ffInputs.K) : ''}
+        ${sim.ffType === 'D' ? renderToggleRow('D (Data)', 'D', sim.ffInputs.D) : ''}
+        ${sim.ffType === 'T' ? renderToggleRow('T (Toggle)', 'T', sim.ffInputs.T) : ''}
+      </div>
+    `;
+  } else if (modId === 'async_counters') {
+    html += `
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Ripple Topology</label>
+        <select id="ctrlSubMode" class="w-full p-1.5 rounded lab-subtle">
+          <option value="async_up" ${sim.mode === 'async_up' ? 'selected' : ''}>Asynchronous Up Counter</option>
+          <option value="async_down" ${sim.mode === 'async_down' ? 'selected' : ''}>Asynchronous Down Counter</option>
+          <option value="async_updown" ${sim.mode === 'async_updown' ? 'selected' : ''}>Asynchronous Up/Down Counter</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Stages (n)</label>
+          <select id="ctrlBits" class="w-full p-1.5 rounded lab-subtle">
+            ${[2, 3, 4, 5, 8].map(b => `<option value="${b}" ${sim.bits === b ? 'selected' : ''}>${b}-bit (MOD-${1 << b})</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Flip-Flop</label>
+          <select id="ctrlFF" class="w-full p-1.5 rounded lab-subtle">
+            <option value="JK" ${sim.ffType === 'JK' ? 'selected' : ''}>JK FF</option>
+            <option value="T" ${sim.ffType === 'T' ? 'selected' : ''}>T FF</option>
+          </select>
+        </div>
+      </div>
+      ${sim.mode === 'async_updown' ? renderDirectionControl() : ''}
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Stage Prop. Delay t<sub>pd</sub>: <span id="valTpd" class="text-sky-500 font-mono">${sim.t_pd} ns</span></label>
+        <input id="ctrlTpd" type="range" min="5" max="50" step="5" value="${sim.t_pd}" class="w-full accent-sky-500" />
+      </div>
+    `;
+  } else if (modId === 'sync_counters') {
+    html += `
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Synchronous Topology</label>
+        <select id="ctrlSubMode" class="w-full p-1.5 rounded lab-subtle">
+          <option value="sync_up" ${sim.mode === 'sync_up' ? 'selected' : ''}>Synchronous Up Counter</option>
+          <option value="sync_down" ${sim.mode === 'sync_down' ? 'selected' : ''}>Synchronous Down Counter</option>
+          <option value="sync_updown" ${sim.mode === 'sync_updown' ? 'selected' : ''}>Synchronous Up/Down Counter</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Stages (n)</label>
+          <select id="ctrlBits" class="w-full p-1.5 rounded lab-subtle">
+            ${[2, 3, 4, 5, 8].map(b => `<option value="${b}" ${sim.bits === b ? 'selected' : ''}>${b}-bit</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Design Using</label>
+          <select id="ctrlFF" class="w-full p-1.5 rounded lab-subtle">
+            <option value="T" ${sim.ffType === 'T' ? 'selected' : ''}>T Flip-Flop</option>
+            <option value="JK" ${sim.ffType === 'JK' ? 'selected' : ''}>JK Flip-Flop</option>
+            <option value="D" ${sim.ffType === 'D' ? 'selected' : ''}>D Flip-Flop</option>
+          </select>
+        </div>
+      </div>
+      ${sim.mode === 'sync_updown' ? renderDirectionControl() : ''}
+    `;
+  } else if (modId === 'modn_decade') {
+    html += `
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Counter Mode</label>
+        <select id="ctrlSubMode" class="w-full p-1.5 rounded lab-subtle">
+          <option value="decade" ${sim.mode === 'decade' ? 'selected' : ''}>MOD-10 Decade (BCD) Counter</option>
+          <option value="modn" ${sim.mode === 'modn' ? 'selected' : ''}>Custom Mod-N Counter Designer</option>
+          <option value="programmable" ${sim.mode === 'programmable' ? 'selected' : ''}>Programmable Up/Down Mod-N</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Modulus (N = 2..60)</label>
+          <input id="ctrlModN" type="number" min="2" max="60" value="${sim.modulus}" class="w-full p-1.5 rounded lab-subtle font-mono" ${sim.mode === 'decade' ? 'disabled' : ''} />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Reset Style</label>
+          <select id="ctrlResetMode" class="w-full p-1.5 rounded lab-subtle">
+            <option value="async" ${sim.resetMode === 'async' ? 'selected' : ''}>Async Clear (Glitch)</option>
+            <option value="sync" ${sim.resetMode === 'sync' ? 'selected' : ''}>Sync Clear (Clean)</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-1">
+        ${[3, 5, 6, 7, 10, 12, 20, 60].map(m => `<button data-preset-mod="${m}" class="px-2 py-0.5 rounded lab-subtle hover:border-sky-500 font-mono text-[11px]">Mod-${m}</button>`).join('')}
+      </div>
+      ${sim.mode === 'programmable' ? renderDirectionControl() : ''}
+      <div class="lab-subtle rounded-lg p-2 space-y-1.5">
+        <div class="text-[11px] font-semibold text-amber-500">Unused-State Fault Recovery</div>
+        <button id="btnInjectUnused" class="w-full py-1.5 rounded bg-amber-600 hover:bg-amber-500 text-white font-medium text-[11px]">Inject Unused State (${sim.modulus < (1 << sim.bits) ? sim.modulus : 'None'})</button>
+      </div>
+    `;
+  } else if (modId === 'ring_johnson') {
+    html += `
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Shift-Register Counter</label>
+        <select id="ctrlSubMode" class="w-full p-1.5 rounded lab-subtle">
+          <option value="ring" ${sim.mode === 'ring' ? 'selected' : ''}>Ring Counter (N = n)</option>
+          <option value="johnson" ${sim.mode === 'johnson' ? 'selected' : ''}>Johnson / Twisted-Ring (N = 2n)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Stages (n)</label>
+        <select id="ctrlBits" class="w-full p-1.5 rounded lab-subtle">
+          ${[3, 4, 5, 6, 8].map(b => `<option value="${b}" ${sim.bits === b ? 'selected' : ''}>${b}-bit (${sim.mode === 'ring' ? b : 2 * b} states)</option>`).join('')}
+        </select>
+      </div>
+      <div class="lab-subtle rounded-lg p-2 space-y-1.5">
+        <div class="text-[11px] font-semibold text-sky-500">Initial State Experiments</div>
+        <div class="grid grid-cols-3 gap-1">
+          <button id="btnInitOneHot" class="py-1 rounded bg-emerald-600 text-white text-[10px] font-mono">One-Hot</button>
+          <button id="btnInitZero" class="py-1 rounded bg-rose-600 text-white text-[10px] font-mono">All 0s</button>
+          <button id="btnInitMulti" class="py-1 rounded bg-amber-600 text-white text-[10px] font-mono">Multi-1s</button>
+        </div>
+      </div>
+    `;
+  } else if (modId === 'reg_basic') {
+    html += `
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Register Architecture</label>
+        <select id="ctrlSubMode" class="w-full p-1.5 rounded lab-subtle">
+          <option value="siso" ${sim.mode === 'siso' ? 'selected' : ''}>SISO (Serial-In Serial-Out)</option>
+          <option value="sipo" ${sim.mode === 'sipo' ? 'selected' : ''}>SIPO (Serial-In Parallel-Out)</option>
+          <option value="piso" ${sim.mode === 'piso' ? 'selected' : ''}>PISO (Parallel-In Serial-Out)</option>
+          <option value="pipo" ${sim.mode === 'pipo' ? 'selected' : ''}>PIPO (Parallel-In Parallel-Out)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Register Width</label>
+        <select id="ctrlBits" class="w-full p-1.5 rounded lab-subtle">
+          ${[4, 8, 16].map(b => `<option value="${b}" ${sim.bits === b ? 'selected' : ''}>${b}-bit Register</option>`).join('')}
+        </select>
+      </div>
+      ${(sim.mode === 'siso' || sim.mode === 'sipo') ? `
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Serial Bit Stream (Left→Right)</label>
+          <input id="ctrlSerialStream" type="text" value="${sim.serialStream}" class="w-full p-1.5 rounded lab-subtle font-mono tracking-widest" placeholder="10110101" />
+        </div>
+      ` : `
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Parallel Input Word (Binary)</label>
+          <input id="ctrlParallelWord" type="text" value="${sim.parallelIn.toString(2).padStart(sim.bits, '0')}" class="w-full p-1.5 rounded lab-subtle font-mono tracking-widest" />
+        </div>
+      `}
+      ${sim.mode === 'piso' ? `
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnPisoLoad" class="py-1.5 rounded font-semibold text-xs ${sim.pisoLoad ? 'bg-emerald-600 text-white' : 'lab-subtle'}">LOAD = 1</button>
+          <button id="btnPisoShift" class="py-1.5 rounded font-semibold text-xs ${!sim.pisoLoad ? 'bg-sky-600 text-white' : 'lab-subtle'}">SHIFT = 1</button>
+        </div>
+        ${renderDirectionControl('Shift Right (LSB Out)', 'Shift Left (MSB Out)')}
+      ` : ''}
+    `;
+  } else if (modId === 'reg_shift_usr') {
+    html += `
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Advanced Register Mode</label>
+        <select id="ctrlSubMode" class="w-full p-1.5 rounded lab-subtle">
+          <option value="universal" ${sim.mode === 'universal' ? 'selected' : ''}>Universal Shift Register (S1 S0)</option>
+          <option value="shift_lr" ${sim.mode === 'shift_lr' ? 'selected' : ''}>Bidirectional / Arithmetic Shift</option>
+          <option value="reg_transfer" ${sim.mode === 'reg_transfer' ? 'selected' : ''}>Register-to-Register Transfer</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold mb-1">Register Width</label>
+        <select id="ctrlBits" class="w-full p-1.5 rounded lab-subtle">
+          ${[4, 8, 16].map(b => `<option value="${b}" ${sim.bits === b ? 'selected' : ''}>${b}-bit</option>`).join('')}
+        </select>
+      </div>
+      ${sim.mode === 'universal' ? `
+        <div class="lab-subtle rounded-lg p-2 space-y-2">
+          <div class="text-[11px] font-semibold text-sky-500">Mode Control (S1, S0)</div>
+          <div class="grid grid-cols-2 gap-1">
+            ${[['00 Hold',0,0],['01 Shift Right',0,1],['10 Shift Left',1,0],['11 Parallel Load',1,1]].map(([lbl,s1,s0]) => `
+              <button data-usr="${s1}${s0}" class="usr-mode-btn py-1.5 rounded text-[11px] font-mono font-semibold ${(sim.usrS1===s1 && sim.usrS0===s0) ? 'bg-sky-600 text-white' : 'lab-panel'}">${lbl}</button>
+            `).join('')}
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnToggleSR" class="py-1 rounded lab-panel font-mono text-[11px]">SR_in: <strong class="text-emerald-500">${sim.serialInRight}</strong></button>
+            <button id="btnToggleSL" class="py-1 rounded lab-panel font-mono text-[11px]">SL_in: <strong class="text-emerald-500">${sim.serialInLeft}</strong></button>
+          </div>
+          <input id="ctrlParallelWord" type="text" value="${sim.parallelIn.toString(2).padStart(sim.bits, '0')}" class="w-full p-1 rounded lab-panel font-mono text-[11px]" title="Parallel Input Word" />
+        </div>
+      ` : ''}
+      ${sim.mode === 'shift_lr' ? `
+        ${renderDirectionControl('Shift Right (>>)', 'Shift Left (<<)')}
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Shift Arithmetic Type</label>
+          <select id="ctrlShiftOp" class="w-full p-1.5 rounded lab-subtle">
+            <option value="logical" ${sim.shiftOpType === 'logical' ? 'selected' : ''}>Logical Shift (Zero/Serial Fill)</option>
+            <option value="arithmetic" ${sim.shiftOpType === 'arithmetic' ? 'selected' : ''}>Arithmetic Shift (Sign-Bit Preserved)</option>
+            <option value="circular" ${sim.shiftOpType === 'circular' ? 'selected' : ''}>Circular Rotate (Bit Wrap)</option>
+          </select>
+        </div>
+      ` : ''}
+      ${sim.mode === 'reg_transfer' ? `
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnPisoLoad" class="py-1.5 rounded font-semibold text-xs ${sim.pisoLoad ? 'bg-emerald-600 text-white' : 'lab-subtle'}">Parallel Copy</button>
+          <button id="btnPisoShift" class="py-1.5 rounded font-semibold text-xs ${!sim.pisoLoad ? 'bg-sky-600 text-white' : 'lab-subtle'}">Serial Transfer</button>
+        </div>
+        <button id="btnLoadSrcReg" class="w-full py-1.5 rounded lab-subtle hover:border-sky-500 font-mono text-[11px]">Load Source = 1011</button>
+      ` : ''}
+    `;
+  }
+
+  // Common Asynchronous Control Signals (EN, CLR, PRE, Edge)
+  html += `
+    <div class="lab-subtle rounded-lg p-2.5 space-y-2 border-t">
+      <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Clock &amp; Async Controls</div>
+      <div class="grid grid-cols-3 gap-1">
+        <button id="btnCtrlEn" class="py-1.5 rounded font-mono text-[11px] font-semibold ${sim.enable ? 'bg-emerald-600 text-white' : 'bg-slate-600 text-slate-200'}">EN: ${sim.enable}</button>
+        <button id="btnCtrlClr" class="py-1.5 rounded font-mono text-[11px] font-semibold ${sim.resetPin ? 'bg-rose-600 text-white' : 'lab-panel'}">CLR: ${sim.resetPin}</button>
+        <button id="btnCtrlPre" class="py-1.5 rounded font-mono text-[11px] font-semibold ${sim.presetPin ? 'bg-amber-600 text-white' : 'lab-panel'}">PRE: ${sim.presetPin}</button>
+      </div>
+      <div class="flex items-center justify-between text-[11px]">
+        <span>Clock Edge:</span>
+        <button id="btnCtrlEdge" class="px-2 py-0.5 rounded lab-panel font-mono text-sky-500">${sim.edge === 'rising' ? '↑ Rising (Pos)' : '↓ Falling (Neg)'}</button>
+      </div>
+    </div>
+  `;
+
+  box.innerHTML = html;
+  bindControlEvents(modId);
+}
+
+function renderToggleRow(label, key, val) {
+  return `
+    <div class="flex items-center justify-between">
+      <span class="font-mono">${label}</span>
+      <button data-ff-in="${key}" class="px-3 py-1 rounded font-mono font-bold text-xs ${val ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-200'}">${val}</button>
+    </div>
+  `;
+}
+
+function renderDirectionControl(upLbl = 'UP = 1 (+)', dnLbl = 'DOWN = 0 (-)') {
+  return `
+    <div class="grid grid-cols-2 gap-1.5">
+      <button id="btnDirUp" class="py-1.5 rounded font-mono text-[11px] font-semibold ${sim.direction === 1 ? 'bg-emerald-600 text-white' : 'lab-subtle'}">${upLbl}</button>
+      <button id="btnDirDown" class="py-1.5 rounded font-mono text-[11px] font-semibold ${sim.direction === 0 ? 'bg-amber-600 text-white' : 'lab-subtle'}">${dnLbl}</button>
+    </div>
+  `;
+}
+
+function bindControlEvents(modId) {
+  document.querySelectorAll('.ff-type-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      sim.configure('ff_lab', { ffType: b.dataset.ff });
+      renderControlsForModule(modId);
+      renderAllSimViews();
+    });
+  });
+  document.querySelectorAll('[data-ff-in]').forEach(b => {
+    b.addEventListener('click', () => {
+      const k = b.dataset.ffIn;
+      sim.ffInputs[k] = sim.ffInputs[k] ? 0 : 1;
+      renderControlsForModule(modId);
+      renderAllSimViews();
+    });
+  });
+
+  const subMode = document.getElementById('ctrlSubMode');
+  if (subMode) subMode.addEventListener('change', () => {
+    sim.configure(subMode.value, { bits: sim.bits, ffType: sim.ffType, modulus: sim.modulus });
+    renderControlsForModule(modId);
+    renderAllSimViews();
+  });
+
+  const ctrlBits = document.getElementById('ctrlBits');
+  if (ctrlBits) ctrlBits.addEventListener('change', () => {
+    sim.configure(sim.mode, { bits: parseInt(ctrlBits.value, 10) });
+    renderControlsForModule(modId);
+    renderAllSimViews();
+  });
+
+  const ctrlFF = document.getElementById('ctrlFF');
+  if (ctrlFF) ctrlFF.addEventListener('change', () => {
+    sim.configure(sim.mode, { ffType: ctrlFF.value });
+    renderControlsForModule(modId);
+    renderAllSimViews();
+  });
+
+  const ctrlModN = document.getElementById('ctrlModN');
+  if (ctrlModN) ctrlModN.addEventListener('change', () => {
+    const v = Math.max(2, Math.min(60, parseInt(ctrlModN.value, 10) || 10));
+    sim.configure(sim.mode, { modulus: v });
+    renderControlsForModule(modId);
+    renderAllSimViews();
+  });
+
+  const ctrlResetMode = document.getElementById('ctrlResetMode');
+  if (ctrlResetMode) ctrlResetMode.addEventListener('change', () => {
+    sim.resetMode = ctrlResetMode.value;
+    renderAllSimViews();
+  });
+
+  document.querySelectorAll('[data-preset-mod]').forEach(b => {
+    b.addEventListener('click', () => {
+      const m = parseInt(b.dataset.presetMod, 10);
+      sim.configure(m === 10 ? 'decade' : 'modn', { modulus: m });
+      renderControlsForModule(modId);
+      renderAllSimViews();
+    });
+  });
+
+  const ctrlTpd = document.getElementById('ctrlTpd');
+  if (ctrlTpd) ctrlTpd.addEventListener('input', () => {
+    sim.t_pd = parseInt(ctrlTpd.value, 10);
+    document.getElementById('valTpd').textContent = `${sim.t_pd} ns`;
+    renderAllSimViews();
+  });
+
+  const btnDirUp = document.getElementById('btnDirUp');
+  const btnDirDown = document.getElementById('btnDirDown');
+  if (btnDirUp) btnDirUp.addEventListener('click', () => { sim.direction = 1; renderControlsForModule(modId); renderAllSimViews(); });
+  if (btnDirDown) btnDirDown.addEventListener('click', () => { sim.direction = 0; renderControlsForModule(modId); renderAllSimViews(); });
+
+  const btnInjectUnused = document.getElementById('btnInjectUnused');
+  if (btnInjectUnused) btnInjectUnused.addEventListener('click', () => {
+    const maxS = (1 << sim.bits) - 1;
+    if (sim.modulus <= maxS) {
+      sim.setStateValue(sim.modulus);
+      showToast(`Injected unused state ${sim.modulus} (${sim.modulus.toString(2).padStart(sim.bits,'0')}). Step CLK to observe recovery!`);
+      renderAllSimViews();
+    } else {
+      showToast('No unused states exist for full 2ⁿ modulus.');
+    }
+  });
+
+  const bOneHot = document.getElementById('btnInitOneHot');
+  const bZero = document.getElementById('btnInitZero');
+  const bMulti = document.getElementById('btnInitMulti');
+  if (bOneHot) bOneHot.addEventListener('click', () => { sim.resetSimulation(1 << (sim.bits - 1)); renderAllSimViews(); });
+  if (bZero) bZero.addEventListener('click', () => { sim.resetSimulation(0); renderAllSimViews(); showToast('Initialized to 0000 (Watch Ring lockup vs Johnson normal start!)'); });
+  if (bMulti) bMulti.addEventListener('click', () => { sim.resetSimulation(0b1010 & ((1 << sim.bits) - 1)); renderAllSimViews(); showToast('Initialized with multiple 1s (invalid Ring state)'); });
+
+  const ctrlStream = document.getElementById('ctrlSerialStream');
+  if (ctrlStream) ctrlStream.addEventListener('input', () => {
+    sim.serialStream = ctrlStream.value.replace(/[^01]/g, '') || '10110101';
+    renderAllSimViews();
+  });
+
+  const ctrlPar = document.getElementById('ctrlParallelWord');
+  if (ctrlPar) ctrlPar.addEventListener('input', () => {
+    const clean = ctrlPar.value.replace(/[^01]/g, '') || '0';
+    sim.parallelIn = parseInt(clean, 2) & ((1 << sim.bits) - 1);
+    renderAllSimViews();
+  });
+
+  const bPL = document.getElementById('btnPisoLoad');
+  const bPS = document.getElementById('btnPisoShift');
+  if (bPL) bPL.addEventListener('click', () => { sim.pisoLoad = 1; renderControlsForModule(modId); renderAllSimViews(); });
+  if (bPS) bPS.addEventListener('click', () => { sim.pisoLoad = 0; renderControlsForModule(modId); renderAllSimViews(); });
+
+  const bLoadSrc = document.getElementById('btnLoadSrcReg');
+  if (bLoadSrc) bLoadSrc.addEventListener('click', () => { sim.setStateValue(0b1011 & ((1 << sim.bits) - 1)); renderAllSimViews(); });
+
+  document.querySelectorAll('.usr-mode-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      sim.usrS1 = parseInt(b.dataset.usr[0], 10);
+      sim.usrS0 = parseInt(b.dataset.usr[1], 10);
+      renderControlsForModule(modId);
+      renderAllSimViews();
+    });
+  });
+
+  const bSR = document.getElementById('btnToggleSR');
+  const bSL = document.getElementById('btnToggleSL');
+  if (bSR) bSR.addEventListener('click', () => { sim.serialInRight ^= 1; renderControlsForModule(modId); renderAllSimViews(); });
+  if (bSL) bSL.addEventListener('click', () => { sim.serialInLeft ^= 1; renderControlsForModule(modId); renderAllSimViews(); });
+
+  const cShiftOp = document.getElementById('ctrlShiftOp');
+  if (cShiftOp) cShiftOp.addEventListener('change', () => { sim.shiftOpType = cShiftOp.value; renderAllSimViews(); });
+
+  // Common async buttons
+  document.getElementById('btnCtrlEn').addEventListener('click', () => { sim.enable ^= 1; renderControlsForModule(modId); renderAllSimViews(); });
+  document.getElementById('btnCtrlClr').addEventListener('click', () => { sim.resetPin ^= 1; sim.applyAsyncControls(); renderControlsForModule(modId); renderAllSimViews(); });
+  document.getElementById('btnCtrlPre').addEventListener('click', () => { sim.presetPin ^= 1; sim.applyAsyncControls(); renderControlsForModule(modId); renderAllSimViews(); });
+  document.getElementById('btnCtrlEdge').addEventListener('click', () => { sim.edge = sim.edge === 'rising' ? 'falling' : 'rising'; renderControlsForModule(modId); renderAllSimViews(); });
+}
+
+/* ---------- CENTER WORKSPACE RENDERERS (CIRCUIT / THEORY / STATE DIAGRAM / OBS TABLE) ---------- */
+function renderAllSimViews() {
+  renderCenterWorkspace();
+  renderRightPanel();
+  renderWaveformAnalyzer();
+}
+
+function renderCenterWorkspace() {
+  const container = document.getElementById('centerWorkspace');
+  const titleEl = document.getElementById('centerPanelTitle');
+
+  if (activeSubView === 'sim') {
+    titleEl.textContent = `Interactive Logic Circuit (${sim.mode.toUpperCase()} — ${sim.ffs.length} × ${sim.ffType} FF)`;
+    container.innerHTML = buildCircuitSVG();
+  } else if (activeSubView === 'theory') {
+    titleEl.textContent = 'Theory, Excitation Tables & K-Map Design Equations';
+    container.innerHTML = buildTheoryAndDesignView();
+  } else if (activeSubView === 'stateDiag') {
+    titleEl.textContent = 'Live State-Transition Diagram';
+    container.innerHTML = buildStateDiagramSVG();
+  } else if (activeSubView === 'obs') {
+    titleEl.textContent = 'Live Simulated Observation Table';
+    container.innerHTML = buildObservationTableHTML();
+  }
+
+  document.getElementById('statusEquation').textContent = sim.lastEventNote;
+  const faultEl = document.getElementById('statusFaultIndicator');
+  faultEl.textContent = sim.activeFault === 'none' ? 'Circuit Nominal' : `FAULT ACTIVE: ${sim.activeFault.toUpperCase()}`;
+  faultEl.className = sim.activeFault === 'none' ? 'text-emerald-500' : 'text-rose-500 font-bold';
+}
+
+function buildCircuitSVG() {
+  const n = Math.min(sim.ffs.length, 8);
+  const ffW = 76, ffH = 92, gap = 34;
+  const totalW = Math.max(540, n * (ffW + gap) + 100);
+  const svgH = sim.mode === 'reg_transfer' ? 320 : 255;
+  const isRipple = ['async_up', 'async_down', 'async_updown'].includes(sim.mode);
+  const isShift = ['ring', 'johnson', 'siso', 'sipo', 'piso', 'pipo', 'shift_lr', 'universal', 'reg_transfer'].includes(sim.mode);
+
+  let svg = `<svg viewBox="0 0 ${totalW} ${svgH}" class="w-full max-w-full h-auto select-none">`;
+
+  // Common Clock Rail (if synchronous or shift register)
+  if (!isRipple) {
+    svg += `<line x1="20" y1="210" x2="${totalW - 30}" y2="210" class="wire-clk" />`;
+    svg += `<text x="12" y="202" fill="#38bdf8" font-size="11" font-family="JetBrains Mono" font-weight="bold">CLK (${sim.edge === 'rising' ? '↑' : '↓'})</text>`;
+  } else {
+    svg += `<text x="12" y="135" fill="#38bdf8" font-size="11" font-family="JetBrains Mono" font-weight="bold">CLK→</text>`;
+  }
+
+  // Feedback bus for Ring / Johnson
+  if (sim.mode === 'ring' || sim.mode === 'johnson') {
+    const firstX = 50;
+    const lastX = 50 + (n - 1) * (ffW + gap) + ffW;
+    const fbVal = sim.mode === 'ring' ? sim.ffs[0].Q : (sim.ffs[0].Q ^ 1);
+    const fbClass = fbVal ? 'wire-high' : 'wire-low';
+    svg += `<path d="M ${lastX} ${sim.mode === 'ring' ? 92 : 138} L ${lastX + 20} ${sim.mode === 'ring' ? 92 : 138} L ${lastX + 20} 26 L ${firstX - 20} 26 L ${firstX - 20} 92 L ${firstX} 92" fill="none" class="${fbClass}" />`;
+    svg += `<text x="${totalW / 2 - 60}" y="18" fill="${fbVal ? '#10b981' : '#94a3b8'}" font-size="11" font-family="JetBrains Mono">${sim.mode === 'ring' ? 'Direct Feedback: D_MSB = Q0' : 'Twisted Feedback: D_MSB = Q0\''} (${fbVal})</text>`;
+  }
+
+  // Draw Flip-Flop Blocks
+  // Order: For counters show FF0 (LSB) on left or right? Standard textbook:
+  // Counters: FF0 (LSB) on left -> ripples right to MSB.
+  // Shift Registers / Ring / Johnson: MSB (stage n-1) on left -> shifts right to LSB (stage 0).
+  for (let idx = 0; idx < n; idx++) {
+    const ffIdx = isShift ? (n - 1 - idx) : idx;
+    const ff = sim.ffs[ffIdx];
+    const x = 50 + idx * (ffW + gap);
+    const y = 65;
+    const qOn = ff.Q === 1;
+
+    // FF Body
+    svg += `<rect x="${x}" y="${y}" width="${ffW}" height="${ffH}" rx="8" fill="${qOn ? 'rgba(16,185,129,0.12)' : 'rgba(30,41,59,0.55)'}" stroke="${ff.invalidState ? '#ef4444' : (qOn ? '#10b981' : '#64748b')}" stroke-width="2" />`;
+    svg += `<text x="${x + ffW / 2}" y="${y + 18}" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="JetBrains Mono" font-weight="bold">${sim.ffType}-FF${ffIdx}</text>`;
+
+    // Pin labels inside FF
+    if (sim.ffType === 'JK') {
+      svg += `<text x="${x + 7}" y="${y + 36}" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">J</text>`;
+      svg += `<text x="${x + 7}" y="${y + 78}" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">K</text>`;
+    } else if (sim.ffType === 'SR') {
+      svg += `<text x="${x + 7}" y="${y + 36}" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">S=${sim.ffInputs.S}</text>`;
+      svg += `<text x="${x + 7}" y="${y + 78}" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">R=${sim.ffInputs.R}</text>`;
+    } else {
+      svg += `<text x="${x + 7}" y="${y + 36}" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">${sim.ffType}</text>`;
+    }
+
+    // Clock triangle
+    svg += `<polygon points="${x},${y + 52} ${x + 10},${y + 58} ${x},${y + 64}" fill="#38bdf8" />`;
+    if (sim.edge === 'falling') {
+      svg += `<circle cx="${x - 4}" cy="${y + 58}" r="3.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />`;
+    }
+
+    // Q and Qbar labels + LED
+    svg += `<text x="${x + ffW - 18}" y="${y + 35}" fill="${qOn ? '#10b981' : '#94a3b8'}" font-size="11" font-family="JetBrains Mono" font-weight="bold">Q${ffIdx}</text>`;
+    svg += `<text x="${x + ffW - 20}" y="${y + 78}" fill="${!qOn ? '#10b981' : '#64748b'}" font-size="10" font-family="JetBrains Mono">Q'</text>`;
+
+    // Output LED Indicator above FF
+    svg += `<circle cx="${x + ffW / 2}" cy="${y - 16}" r="8" class="${qOn ? 'led-on' : 'led-off'}" stroke="#94a3b8" stroke-width="1.5" />`;
+    svg += `<text x="${x + ffW / 2}" y="${y - 12}" text-anchor="middle" fill="#fff" font-size="10" font-family="JetBrains Mono" font-weight="bold">${ff.Q}</text>`;
+
+    // Inter-stage wiring
+    if (!isRipple) {
+      svg += `<line x1="${x - 10}" y1="210" x2="${x - 10}" y2="${y + 58}" class="wire-clk" />`;
+      svg += `<line x1="${x - 10}" y1="${y + 58}" x2="${x - (sim.edge === 'falling' ? 7 : 0)}" y2="${y + 58}" class="wire-clk" />`;
+    } else if (idx === 0) {
+      svg += `<line x1="35" y1="${y + 58}" x2="${x - (sim.edge === 'falling' ? 7 : 0)}" y2="${y + 58}" class="wire-clk" />`;
+    }
+
+    if (idx < n - 1) {
+      const nextX = 50 + (idx + 1) * (ffW + gap);
+      if (isRipple) {
+        const isUpCount = sim.mode === 'async_up' || (sim.mode === 'async_updown' && sim.direction === 1);
+        const useQbar = (sim.edge === 'falling') ? !isUpCount : isUpCount;
+        const srcY = useQbar ? y + 74 : y + 31;
+        const sigVal = useQbar ? ff.Qbar : ff.Q;
+        svg += `<path d="M ${x + ffW} ${srcY} L ${x + ffW + 14} ${srcY} L ${x + ffW + 14} ${y + 58} L ${nextX - (sim.edge === 'falling' ? 7 : 0)} ${y + 58}" fill="none" class="${sigVal ? 'wire-high' : 'wire-low'}" />`;
+      } else if (isShift && sim.mode !== 'pipo') {
+        svg += `<line x1="${x + ffW}" y1="${y + 31}" x2="${nextX}" y2="${y + 31}" class="${qOn ? 'wire-high' : 'wire-low'}" />`;
+      }
+    }
+  }
+
+  // Destination register row for Reg-to-Reg Transfer
+  if (sim.mode === 'reg_transfer') {
+    svg += `<text x="50" y="242" fill="#38bdf8" font-size="11" font-family="JetBrains Mono" font-weight="bold">DESTINATION REGISTER (${sim.pisoLoad ? 'PARALLEL COPY' : 'SERIAL SHIFT IN'}):</text>`;
+    for (let idx = 0; idx < n; idx++) {
+      const dIdx = n - 1 - idx;
+      const val = sim.destReg[dIdx] || 0;
+      const x = 50 + idx * (ffW + gap);
+      svg += `<rect x="${x}" y="252" width="${ffW}" height="48" rx="6" fill="${val ? 'rgba(14,165,233,0.2)' : 'rgba(30,41,59,0.5)'}" stroke="${val ? '#38bdf8' : '#64748b'}" stroke-width="1.5" />`;
+      svg += `<text x="${x + ffW / 2}" y="281" text-anchor="middle" fill="#f8fafc" font-size="14" font-family="JetBrains Mono" font-weight="bold">D${dIdx}=${val}</text>`;
+    }
+  }
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function buildStateDiagramSVG() {
+  const n = Math.min(4, sim.ffs.length);
+  const total = 1 << n;
+  const cx = 240, cy = 145, r = 105;
+  const curr = sim.getStateValue() & (total - 1);
+
+  let validSet = new Set();
+  if (sim.mode === 'modn' || sim.mode === 'decade' || sim.mode === 'programmable') {
+    for (let i = 0; i < Math.min(total, sim.modulus); i++) validSet.add(i);
+  } else if (sim.mode === 'ring') {
+    for (let i = 0; i < n; i++) validSet.add(1 << i);
+  } else if (sim.mode === 'johnson') {
+    let s = 0;
+    for (let i = 0; i < 2 * n; i++) {
+      validSet.add(s);
+      const fb = (s & 1) ^ 1;
+      s = (s >> 1) | (fb << (n - 1));
+    }
+  } else {
+    for (let i = 0; i < total; i++) validSet.add(i);
+  }
+
+  const statesToDraw = Array.from(validSet);
+  const count = statesToDraw.length;
+  let svg = `<svg viewBox="0 0 480 295" class="w-full max-w-lg h-auto">`;
+  svg += `<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker></defs>`;
+
+  const coords = statesToDraw.map((st, idx) => {
+    const angle = (2 * Math.PI * idx) / count - Math.PI / 2;
+    return { st, x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+  });
+
+  // Draw transition arrows
+  for (let i = 0; i < count; i++) {
+    const a = coords[i];
+    const b = coords[(i + 1) % count];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const x1 = a.x + (dx / dist) * 20, y1 = a.y + (dy / dist) * 20;
+    const x2 = b.x - (dx / dist) * 22, y2 = b.y - (dy / dist) * 22;
+    svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" opacity="0.7" />`;
+  }
+
+  // Draw state circles
+  coords.forEach(c => {
+    const active = c.st === curr;
+    svg += `<circle cx="${c.x}" cy="${c.y}" r="${active ? 22 : 18}" fill="${active ? '#10b981' : '#1e293b'}" stroke="${active ? '#34d399' : '#64748b'}" stroke-width="${active ? 3 : 1.5}" />`;
+    svg += `<text x="${c.x}" y="${c.y + 4}" text-anchor="middle" fill="#fff" font-size="10" font-family="JetBrains Mono" font-weight="bold">${c.st.toString(2).padStart(n, '0')}</text>`;
+  });
+
+  svg += `<text x="240" y="285" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="JetBrains Mono">Valid States: ${count} | Unused States: ${Math.max(0, total - count)} | Active: ${curr.toString(2).padStart(n, '0')}</text>`;
+  svg += `</svg>`;
+  return svg;
+}
+
+function buildTheoryAndDesignView() {
+  if (sim.mode === 'ff_lab') {
+    return `
+      <div class="w-full p-2 space-y-3 text-xs overflow-auto max-h-[320px]">
+        <div class="font-bold text-sky-500">Flip-Flop Characteristic &amp; Excitation Reference (${sim.ffType})</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div class="lab-subtle p-2 rounded">
+            <div class="font-semibold mb-1">Characteristic Equations</div>
+            <ul class="font-mono space-y-1 text-[11px]">
+              <li>SR: Q⁺ = S + R'Q (S·R = 0 invalid)</li>
+              <li>JK: Q⁺ = JQ' + K'Q (J=K=1 Toggle)</li>
+              <li>D : Q⁺ = D (Transparent delay)</li>
+              <li>T : Q⁺ = T ⊕ Q (Toggle when T=1)</li>
+            </ul>
+          </div>
+          <div class="lab-subtle p-2 rounded">
+            <div class="font-semibold mb-1">Excitation Table (Q → Q⁺)</div>
+            <table class="w-full font-mono text-[11px] text-center">
+              <thead><tr class="border-b border-slate-600"><th>Q→Q⁺</th><th>S R</th><th>J K</th><th>D</th><th>T</th></tr></thead>
+              <tbody>
+                <tr><td>0→0</td><td>0 X</td><td>0 X</td><td>0</td><td>0</td></tr>
+                <tr><td>0→1</td><td>1 0</td><td>1 X</td><td>1</td><td>1</td></tr>
+                <tr><td>1→0</td><td>0 1</td><td>X 1</td><td>0</td><td>1</td></tr>
+                <tr><td>1→1</td><td>X 0</td><td>X 0</td><td>1</td><td>0</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const design = generateCounterDesignData(sim.bits, sim.mode, sim.ffType, (sim.mode === 'modn' || sim.mode === 'decade') ? sim.modulus : null);
+  let unusedHtml = '';
+  if (sim.mode === 'modn' || sim.mode === 'decade' || sim.mode === 'programmable') {
+    const ua = analyzeUnusedStates(sim.modulus, true);
+    unusedHtml = `
+      <div class="lab-subtle p-2 rounded mt-2">
+        <div class="font-semibold text-amber-500">Self-Starting / Unused-State Analysis (MOD-${sim.modulus}, n=${ua.n})</div>
+        <p class="text-[11px] mt-0.5">Unused states (${ua.unusedStates.length}): ${ua.unusedStates.length ? ua.unusedStates.map(u => u.toString(2).padStart(ua.n, '0')).join(', ') : 'None'}. With explicit reset-to-0 recovery: <strong class="text-emerald-500">${ua.allRecover ? 'VERIFIED SELF-STARTING' : 'LOCKUP RISK'}</strong>.</p>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="w-full p-2 space-y-2 text-xs overflow-auto max-h-[320px]">
+      <div class="lab-subtle p-2 rounded">
+        <div class="font-semibold text-sky-500 mb-1">Minimized Flip-Flop Input Equations (${sim.ffType}-FF)</div>
+        <div class="font-mono text-[11px] space-y-0.5">${design.equations.map(e => `<div>• ${e}</div>`).join('')}</div>
+      </div>
+      ${unusedHtml}
+      <div class="overflow-x-auto">
+        <table class="w-full font-mono text-[11px] text-center border-collapse">
+          <thead>
+            <tr class="border-b border-slate-600 text-slate-400">
+              <th class="p-1">Present Q</th><th class="p-1">Next Q⁺</th>
+              ${Array.from({ length: design.n }, (_, i) => `<th class="p-1">${sim.ffType}${design.n - 1 - i}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${design.rows.slice(0, 16).map(r => `
+              <tr class="border-b border-slate-700/40 ${r.isUnused ? 'opacity-50' : ''}">
+                <td class="p-1">${r.presentBin} (${r.present})</td>
+                <td class="p-1 text-sky-400">${r.nextBin} (${r.next})</td>
+                ${r.exc.slice().reverse().map(e => `<td class="p-1">${Object.values(e).join(',')}</td>`).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function buildObservationTableHTML() {
+  const rows = sim.history.slice().reverse();
+  return `
+    <div class="w-full p-1 overflow-auto max-h-[320px]">
+      <table class="w-full font-mono text-[11px] text-center border-collapse">
+        <thead class="sticky top-0 bg-slate-800 text-slate-200">
+          <tr>
+            <th class="p-1.5">CLK #</th>
+            <th class="p-1.5">Present</th>
+            <th class="p-1.5">Next (Bin)</th>
+            <th class="p-1.5">Dec</th>
+            <th class="p-1.5">TC/Out</th>
+            <th class="p-1.5 text-left">Event / Operation</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr class="border-b border-slate-700/40 hover:bg-sky-500/10">
+              <td class="p-1 text-sky-400">${r.clk}</td>
+              <td class="p-1">${r.preBin}</td>
+              <td class="p-1 font-bold text-emerald-500">${r.bin}</td>
+              <td class="p-1">${r.dec}</td>
+              <td class="p-1">${r.tc || r.serOut}</td>
+              <td class="p-1 text-left truncate max-w-[220px]">${r.note}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+/* ---------- RIGHT PANEL: STATE & MEASUREMENTS ---------- */
+function renderRightPanel() {
+  const bin = sim.getBinaryStringMSBFirst();
+  const dec = sim.getStateValue();
+  const nextEval = sim.evaluateNextState();
+  const nextBin = [...nextEval.nextBits].reverse().join('');
+  const tm = sim.getTimingMetrics();
+
+  document.getElementById('readoutClkCount').textContent = sim.clkCount;
+  document.getElementById('readoutBin').textContent = bin;
+  document.getElementById('readoutDec').textContent = dec;
+  document.getElementById('readoutHex').textContent = '0x' + dec.toString(16).toUpperCase();
+  document.getElementById('readoutNextBin').textContent = nextBin;
+  document.getElementById('readoutModeLabel').textContent = `${sim.mode.toUpperCase()} (${sim.ffs.length}b)`;
+
+  const effBits = sim.ffs.length;
+  const modVal = sim.mode === 'ring' ? effBits : sim.mode === 'johnson' ? 2 * effBits : (['modn', 'decade', 'programmable'].includes(sim.mode) ? sim.modulus : (1 << effBits));
+
+  const metricsEl = document.getElementById('rightMetrics');
+  metricsEl.innerHTML = `
+    <div class="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700/60">
+      <span class="text-slate-500 dark:text-slate-400">Modulus / States:</span>
+      <span class="font-bold text-sky-500">${modVal} (Unused: ${Math.max(0, (1 << sim.ffs.length) - modVal)})</span>
+    </div>
+    <div class="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700/60">
+      <span class="text-slate-500 dark:text-slate-400">Worst Delay:</span>
+      <span>${tm.isRipple ? `${tm.tRipple} ns (Ripple)` : `${tm.tSyncPath} ns (Sync)`}</span>
+    </div>
+    <div class="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700/60">
+      <span class="text-slate-500 dark:text-slate-400">Est. f<sub>max</sub>:</span>
+      <span class="text-emerald-500 font-bold">${tm.fMaxMHz.toFixed(2)} MHz</span>
+    </div>
+    <div class="flex justify-between py-1">
+      <span class="text-slate-500 dark:text-slate-400">f(Q<sub>0</sub>) / f(Q<sub>MSB</sub>):</span>
+      <span>${(sim.clkFreqHz / 2).toFixed(2)} / ${(sim.clkFreqHz / (1 << sim.ffs.length)).toFixed(3)} Hz</span>
+    </div>
+  `;
+
+  const design = generateCounterDesignData(sim.bits, sim.mode, sim.ffType, ['modn', 'decade', 'programmable'].includes(sim.mode) ? sim.modulus : null);
+  document.getElementById('rightEquations').innerHTML = design.equations.map(e => `<div class="text-sky-600 dark:text-sky-400">${e}</div>`).join('');
+}
+
+/* ---------- BOTTOM PANEL: MULTI-CHANNEL TIMING & LOGIC ANALYZER ---------- */
+function renderWaveformAnalyzer() {
+  const container = document.getElementById('waveformContainer');
+  const badge = document.getElementById('analyzerTimingBadge');
+  badge.textContent = sim.timingMode === 'practical' ? `Practical Timing (t_pd=${sim.t_pd}ns, Ripple Skew Shown)` : 'Ideal Zero-Delay';
+
+  const hist = sim.history;
+  const cols = Math.max(12, hist.length);
+  const stepW = 46;
+  const labelW = 68;
+  const svgW = labelW + cols * stepW + 20;
+
+  const channels = [{ name: 'CLK', type: 'clk', color: '#38bdf8' }];
+  const showBits = Math.min(sim.ffs.length, 6);
+  for (let i = 0; i < showBits; i++) {
+    channels.push({ name: `Q${i}`, type: 'bit', idx: i, color: i % 2 === 0 ? '#10b981' : '#34d399' });
+  }
+  if (['siso', 'sipo', 'piso', 'universal', 'shift_lr'].includes(sim.mode)) {
+    channels.push({ name: 'SER_IN', type: 'serIn', color: '#f59e0b' });
+  }
+  channels.push({ name: 'CLR', type: 'rst', color: '#f87171' });
+
+  const rowH = 26;
+  const svgH = channels.length * rowH + 22;
+  const isRipple = ['async_up', 'async_down', 'async_updown'].includes(sim.mode);
+
+  let svg = `<svg id="logicAnalyzerSVG" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" class="font-mono select-none">`;
+
+  // Vertical clock grid lines
+  for (let c = 0; c < cols; c++) {
+    const x = labelW + c * stepW;
+    svg += `<line x1="${x}" y1="0" x2="${x}" y2="${svgH - 16}" stroke="#1e293b" stroke-dasharray="3,3" />`;
+    if (c < hist.length) {
+      svg += `<text x="${x + 4}" y="${svgH - 4}" fill="#64748b" font-size="9">T${hist[c].clk}</text>`;
+    }
+  }
+
+  channels.forEach((ch, rIdx) => {
+    const yTop = rIdx * rowH + 5;
+    const yBot = yTop + 16;
+    svg += `<text x="6" y="${yBot - 3}" fill="${ch.color}" font-size="10" font-weight="bold">${ch.name}</text>`;
+
+    let pathD = '';
+    if (ch.type === 'clk') {
+      for (let c = 0; c < hist.length; c++) {
+        const x = labelW + c * stepW;
+        const mid = x + stepW / 2;
+        if (c === 0) pathD += `M ${x} ${yBot} L ${mid} ${yBot} L ${mid} ${yTop} L ${x + stepW} ${yTop}`;
+        else pathD += ` L ${x} ${yBot} L ${mid} ${yBot} L ${mid} ${yTop} L ${x + stepW} ${yTop}`;
+      }
+      svg += `<path d="${pathD}" fill="none" stroke="${ch.color}" stroke-width="1.8" />`;
+    } else {
+      for (let c = 0; c < hist.length; c++) {
+        const snap = hist[c];
+        let v = 0;
+        if (ch.type === 'bit') v = snap.bits[ch.idx] || 0;
+        else if (ch.type === 'serIn') v = snap.serIn || 0;
+        else if (ch.type === 'rst') v = snap.rst || 0;
+
+        // Practical ripple delay visual offset
+        const delayPx = (sim.timingMode === 'practical' && isRipple && ch.type === 'bit') ? Math.min(18, ch.idx * (sim.t_pd / 6)) : 0;
+        const x = labelW + c * stepW + delayPx;
+        const y = v ? yTop : yBot;
+        if (c === 0) {
+          pathD += `M ${labelW} ${y} L ${labelW + stepW} ${y}`;
+        } else {
+          pathD += ` L ${x} ${y} L ${labelW + (c + 1) * stepW} ${y}`;
+        }
+
+        // Highlight transient glitch pulse in practical mode
+        if (sim.timingMode === 'practical' && ch.type === 'bit' && snap.glitches && snap.glitches.length > 0 && ch.idx === 0) {
+          svg += `<rect x="${labelW + c * stepW}" y="${yTop}" width="6" height="16" fill="rgba(248,113,113,0.45)" />`;
+        }
+      }
+      svg += `<path d="${pathD}" fill="none" stroke="${ch.color}" stroke-width="2" />`;
+    }
+  });
+
+  svg += `</svg>`;
+  container.innerHTML = svg;
+}
+
+/* ============================================================================
+   7. SPECIALIZED MODULES RENDERER (Timing Charts, Builder, IC Lab, Notebook,
+      Shortcuts, GATE PYQ/Mock Engine, Troubleshooting, Report Generator)
+   ============================================================================ */
+
+function renderSpecializedModule(modId) {
+  const root = document.getElementById('specializedLabLayout');
+  if (modId === 'timing_perf') renderTimingPerfModule(root);
+  else if (modId === 'circuit_builder') renderCircuitBuilderModule(root);
+  else if (modId === 'ic_lab') renderICLabModule(root);
+  else if (modId === 'notebook') renderNotebookModule(root);
+  else if (modId === 'shortcuts') renderShortcutsModule(root);
+  else if (modId === 'gate_pyq') renderGatePYQModule(root);
+  else if (modId === 'troubleshoot') renderTroubleshootModule(root);
+  else if (modId === 'report_gen') renderReportGeneratorModule(root);
+}
+
+/* --- MODULE 6: TIMING & PERFORMANCE ANALYZER (Chart.js f_max vs n) --- */
+function renderTimingPerfModule(root) {
+  root.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div class="lg:col-span-4 lab-panel rounded-xl p-4 space-y-3 text-xs">
+        <h3 class="font-bold text-sm text-sky-500">Timing Parameters (ns)</h3>
+        <div>
+          <label class="flex justify-between"><span>Clock-to-Q (t<sub>CQ</sub> / t<sub>pd</sub>)</span><strong id="tpValCQ">${sim.t_pd} ns</strong></label>
+          <input id="tpCQ" type="range" min="2" max="50" value="${sim.t_pd}" class="w-full accent-sky-500" />
+        </div>
+        <div>
+          <label class="flex justify-between"><span>Comb. Gate Delay (t<sub>comb</sub>)</span><strong id="tpValComb">${sim.t_comb} ns</strong></label>
+          <input id="tpComb" type="range" min="0" max="40" value="${sim.t_comb}" class="w-full accent-sky-500" />
+        </div>
+        <div>
+          <label class="flex justify-between"><span>Setup Time (t<sub>setup</sub>)</span><strong id="tpValSu">${sim.t_setup} ns</strong></label>
+          <input id="tpSu" type="range" min="1" max="20" value="${sim.t_setup}" class="w-full accent-sky-500" />
+        </div>
+        <div>
+          <label class="flex justify-between"><span>Clock Skew (t<sub>skew</sub>)</span><strong id="tpValSkew">${sim.t_skew} ns</strong></label>
+          <input id="tpSkew" type="range" min="0" max="15" value="${sim.t_skew}" class="w-full accent-sky-500" />
+        </div>
+        <div id="tpSummaryBox" class="lab-subtle rounded-lg p-3 font-mono text-[11px] space-y-1"></div>
+      </div>
+      <div class="lg:col-span-8 lab-panel rounded-xl p-4 flex flex-col">
+        <h3 class="font-bold text-sm mb-2">Maximum Usable Clock Frequency (f<sub>max</sub>) vs Number of Stages (n)</h3>
+        <div class="relative h-72 w-full">
+          <canvas id="timingPerfChart"></canvas>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+          Notice how Asynchronous Ripple Counter f<sub>max</sub> = 1/(n·t<sub>pd</sub> + t<sub>setup</sub>) drops sharply as 1/n, whereas Synchronous Counter f<sub>max</sub> = 1/(t<sub>CQ</sub> + t<sub>comb</sub> + t<sub>setup</sub> + t<sub>skew</sub>) stays flat across stages!
+        </p>
+      </div>
+    </div>
+  `;
+
+  const updateChart = () => {
+    sim.t_pd = parseInt(document.getElementById('tpCQ').value, 10);
+    sim.t_comb = parseInt(document.getElementById('tpComb').value, 10);
+    sim.t_setup = parseInt(document.getElementById('tpSu').value, 10);
+    sim.t_skew = parseInt(document.getElementById('tpSkew').value, 10);
+
+    document.getElementById('tpValCQ').textContent = `${sim.t_pd} ns`;
+    document.getElementById('tpValComb').textContent = `${sim.t_comb} ns`;
+    document.getElementById('tpValSu').textContent = `${sim.t_setup} ns`;
+    document.getElementById('tpValSkew').textContent = `${sim.t_skew} ns`;
+
+    const stages = [2, 3, 4, 5, 6, 8, 10, 12, 16];
+    const syncData = stages.map(() => +(1000 / (sim.t_pd + sim.t_comb + sim.t_setup + sim.t_skew)).toFixed(2));
+    const rippleData = stages.map(n => +(1000 / (n * sim.t_pd + sim.t_setup)).toFixed(2));
+
+    document.getElementById('tpSummaryBox').innerHTML = `
+      <div>Sync T<sub>min</sub> = ${sim.t_pd + sim.t_comb + sim.t_setup + sim.t_skew} ns → <strong class="text-emerald-500">${syncData[0]} MHz</strong></div>
+      <div>4-bit Ripple T<sub>min</sub> = ${4 * sim.t_pd + sim.t_setup} ns → <strong class="text-amber-500">${rippleData[2]} MHz</strong></div>
+      <div>8-bit Ripple T<sub>min</sub> = ${8 * sim.t_pd + sim.t_setup} ns → <strong class="text-rose-500">${rippleData[5]} MHz</strong></div>
+      <div>Speedup (8-bit Sync/Ripple): <strong>${(syncData[5] / rippleData[5]).toFixed(2)}×</strong></div>
+    `;
+
+    if (timingChartInstance) timingChartInstance.destroy();
+    const ctx = document.getElementById('timingPerfChart').getContext('2d');
+    timingChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: stages.map(n => `${n}-bit`),
+        datasets: [
+          { label: 'Synchronous Counter f_max (MHz)', data: syncData, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.15)', tension: 0.2, borderWidth: 2.5 },
+          { label: 'Asynchronous Ripple Counter f_max (MHz)', data: rippleData, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.15)', tension: 0.25, borderWidth: 2.5 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, title: { display: true, text: 'Max Frequency (MHz)' } } }
+      }
+    });
+  };
+
+  ['tpCQ', 'tpComb', 'tpSu', 'tpSkew'].forEach(id => document.getElementById(id).addEventListener('input', updateChart));
+  updateChart();
+}
+
+/* --- MODULE 9: INTERACTIVE DIGITAL CIRCUIT BUILDER --- */
+function renderCircuitBuilderModule(root) {
+  if (builderNodes.length === 0) loadBuilderPreset('2bit_ripple');
+
+  root.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div class="lg:col-span-3 lab-panel rounded-xl p-3 space-y-3 text-xs">
+        <h3 class="font-bold text-sky-500">Component Library</h3>
+        <div class="grid grid-cols-2 gap-1.5">
+          ${['CLK','SW','SR-FF','JK-FF','D-FF','T-FF','AND','OR','NOT','NAND','NOR','XOR','XNOR','LED','7SEG'].map(c => `
+            <button data-add-comp="${c}" class="py-1.5 px-2 rounded lab-subtle hover:border-sky-500 font-mono font-semibold text-[11px]">+ ${c}</button>
+          `).join('')}
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Ready-Made Circuit Presets</label>
+          <select id="builderPresetSel" class="w-full p-1.5 rounded lab-subtle">
+            <option value="2bit_ripple">2-Bit Asynchronous Ripple Counter</option>
+            <option value="3bit_ring">3-Bit Ring Counter</option>
+            <option value="2bit_johnson">2-Bit Johnson Counter</option>
+            <option value="siso_2bit">2-Bit SISO Shift Register</option>
+            <option value="gate_demo">NAND + XOR Logic Gate Test</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="bStepClk" class="py-1.5 rounded bg-sky-600 text-white font-semibold">Pulse CLK</button>
+          <button id="bClearAll" class="py-1.5 rounded bg-rose-600 text-white font-semibold">Clear Board</button>
+          <button id="bSaveJson" class="py-1.5 rounded lab-subtle font-mono">Save JSON</button>
+          <button id="bLoadJson" class="py-1.5 rounded lab-subtle font-mono">Load Saved</button>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">
+          <strong>How to use:</strong> Drag components to position. Click a right-side output dot then a left-side input dot to wire. Click a <code>SW</code> switch to toggle 0/1. Click <strong>Pulse CLK</strong> to step sequential logic!
+        </p>
+      </div>
+      <div class="lg:col-span-9 lab-panel rounded-xl p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold">Live Electrical Netlist Canvas (<span id="builderStats">0 nodes, 0 wires</span>)</span>
+          <span id="builderWireStatus" class="font-mono text-sky-500">Click ports to connect</span>
+        </div>
+        <div id="builderCanvasWrap" class="circuit-grid rounded-lg border border-slate-700 relative overflow-hidden h-[430px] select-none">
+          <svg id="builderSVG" class="w-full h-full"></svg>
+        </div>
+      </div>
+    </div>
+  `;
+
+  root.querySelectorAll('[data-add-comp]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      addBuilderNode(btn.dataset.addComp, 80 + (builderNodes.length % 5) * 110, 60 + Math.floor(builderNodes.length / 5) * 95);
+      evaluateBuilderNetlist(false);
+      drawBuilderCanvas();
+    });
+  });
+
+  document.getElementById('builderPresetSel').addEventListener('change', e => {
+    loadBuilderPreset(e.target.value);
+    drawBuilderCanvas();
+  });
+
+  document.getElementById('bStepClk').addEventListener('click', () => {
+    builderClkState ^= 1;
+    evaluateBuilderNetlist(true);
+    drawBuilderCanvas();
+  });
+
+  document.getElementById('bClearAll').addEventListener('click', () => {
+    builderNodes = [];
+    builderWires = [];
+    builderSelectedPort = null;
+    drawBuilderCanvas();
+  });
+
+  document.getElementById('bSaveJson').addEventListener('click', () => {
+    try {
+      localStorage.setItem('gate_ece_builder_circuit', JSON.stringify({ nodes: builderNodes, wires: builderWires }));
+      showToast('Circuit saved to browser storage!');
+    } catch (e) { showToast('Storage unavailable in this preview.'); }
+  });
+
+  document.getElementById('bLoadJson').addEventListener('click', () => {
+    try {
+      const raw = localStorage.getItem('gate_ece_builder_circuit');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        builderNodes = parsed.nodes || [];
+        builderWires = parsed.wires || [];
+        evaluateBuilderNetlist(false);
+        drawBuilderCanvas();
+        showToast('Saved circuit loaded!');
+      } else showToast('No saved circuit found.');
+    } catch (e) { showToast('Storage unavailable.'); }
+  });
+
+  drawBuilderCanvas();
+}
+
+function addBuilderNode(type, x, y, idOverride = null) {
+  const id = idOverride || `N${Date.now().toString(36).slice(-3)}${builderNodes.length}`;
+  const isFF = ['SR-FF', 'JK-FF', 'D-FF', 'T-FF'].includes(type);
+  const inCount = ['CLK', 'SW'].includes(type) ? 0 : ['NOT', 'LED'].includes(type) ? 1 : type === '7SEG' ? 4 : (type === 'JK-FF' || type === 'SR-FF') ? 3 : 2;
+  const outCount = ['LED', '7SEG'].includes(type) ? 0 : isFF ? 2 : 1;
+  builderNodes.push({ id, type, x, y, val: type === 'SW' ? 1 : 0, qbar: 1, invalid: false, inCount, outCount });
+  return id;
+}
+
+function loadBuilderPreset(name) {
+  builderNodes = [];
+  builderWires = [];
+  builderSelectedPort = null;
+  if (name === '2bit_ripple') {
+    const c = addBuilderNode('CLK', 35, 160, 'CLK1');
+    const sw = addBuilderNode('SW', 35, 70, 'SW1');
+    const ff0 = addBuilderNode('T-FF', 190, 120, 'TFF0');
+    const ff1 = addBuilderNode('T-FF', 370, 120, 'TFF1');
+    const l0 = addBuilderNode('LED', 540, 80, 'LED0');
+    const l1 = addBuilderNode('LED', 540, 180, 'LED1');
+    builderWires.push(
+      { from: sw, fromPort: 0, to: ff0, toPort: 0 },
+      { from: sw, fromPort: 0, to: ff1, toPort: 0 },
+      { from: c, fromPort: 0, to: ff0, toPort: 1 },
+      { from: ff0, fromPort: 1, to: ff1, toPort: 1 }, // Qbar clocks next stage
+      { from: ff0, fromPort: 0, to: l0, toPort: 0 },
+      { from: ff1, fromPort: 0, to: l1, toPort: 0 }
+    );
+  } else if (name === '3bit_ring') {
+    const c = addBuilderNode('CLK', 30, 260, 'CLK1');
+    const f0 = addBuilderNode('D-FF', 150, 100, 'DFF0');
+    const f1 = addBuilderNode('D-FF', 300, 100, 'DFF1');
+    const f2 = addBuilderNode('D-FF', 450, 100, 'DFF2');
+    builderNodes.find(n => n.id === f0).val = 1;
+    builderNodes.find(n => n.id === f0).qbar = 0;
+    builderWires.push(
+      { from: f0, fromPort: 0, to: f1, toPort: 0 },
+      { from: f1, fromPort: 0, to: f2, toPort: 0 },
+      { from: f2, fromPort: 0, to: f0, toPort: 0 },
+      { from: c, fromPort: 0, to: f0, toPort: 1 },
+      { from: c, fromPort: 0, to: f1, toPort: 1 },
+      { from: c, fromPort: 0, to: f2, toPort: 1 }
+    );
+  } else if (name === '2bit_johnson') {
+    const c = addBuilderNode('CLK', 30, 240, 'CLK1');
+    const f0 = addBuilderNode('D-FF', 170, 110, 'DFF0');
+    const f1 = addBuilderNode('D-FF', 350, 110, 'DFF1');
+    const l0 = addBuilderNode('LED', 520, 90, 'LED0');
+    const l1 = addBuilderNode('LED', 520, 170, 'LED1');
+    builderWires.push(
+      { from: f0, fromPort: 0, to: f1, toPort: 0 },
+      { from: f1, fromPort: 1, to: f0, toPort: 0 }, // Qbar feedback
+      { from: c, fromPort: 0, to: f0, toPort: 1 },
+      { from: c, fromPort: 0, to: f1, toPort: 1 },
+      { from: f0, fromPort: 0, to: l0, toPort: 0 },
+      { from: f1, fromPort: 0, to: l1, toPort: 0 }
+    );
+  } else if (name === 'siso_2bit') {
+    const sw = addBuilderNode('SW', 30, 100, 'DIN');
+    const c = addBuilderNode('CLK', 30, 220, 'CLK1');
+    const f0 = addBuilderNode('D-FF', 180, 120, 'DFF0');
+    const f1 = addBuilderNode('D-FF', 360, 120, 'DFF1');
+    const l0 = addBuilderNode('LED', 530, 130, 'DOUT');
+    builderWires.push(
+      { from: sw, fromPort: 0, to: f0, toPort: 0 },
+      { from: f0, fromPort: 0, to: f1, toPort: 0 },
+      { from: f1, fromPort: 0, to: l0, toPort: 0 },
+      { from: c, fromPort: 0, to: f0, toPort: 1 },
+      { from: c, fromPort: 0, to: f1, toPort: 1 }
+    );
+  } else {
+    const s1 = addBuilderNode('SW', 40, 80, 'A');
+    const s2 = addBuilderNode('SW', 40, 180, 'B');
+    const g1 = addBuilderNode('XOR', 220, 120, 'XOR1');
+    const l1 = addBuilderNode('LED', 410, 125, 'OUT');
+    builderWires.push(
+      { from: s1, fromPort: 0, to: g1, toPort: 0 },
+      { from: s2, fromPort: 0, to: g1, toPort: 1 },
+      { from: g1, fromPort: 0, to: l1, toPort: 0 }
+    );
+  }
+  evaluateBuilderNetlist(false);
+}
+
+function getBuilderInputVal(nodeId, portIdx) {
+  const w = builderWires.find(wire => wire.to === nodeId && wire.toPort === portIdx);
+  if (!w) return 0;
+  const src = builderNodes.find(n => n.id === w.from);
+  if (!src) return 0;
+  return w.fromPort === 1 ? src.qbar : src.val;
+}
+
+function evaluateBuilderNetlist(clockPulse = false) {
+  const evalCombinational = () => {
+    for (let pass = 0; pass < 3; pass++) {
+      builderNodes.forEach(n => {
+        if (['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'LED'].includes(n.type)) {
+          const a = getBuilderInputVal(n.id, 0);
+          const b = getBuilderInputVal(n.id, 1);
+          if (n.type === 'AND') n.val = a & b;
+          else if (n.type === 'OR') n.val = a | b;
+          else if (n.type === 'NOT') n.val = a ^ 1;
+          else if (n.type === 'NAND') n.val = (a & b) ^ 1;
+          else if (n.type === 'NOR') n.val = (a | b) ^ 1;
+          else if (n.type === 'XOR') n.val = a ^ b;
+          else if (n.type === 'XNOR') n.val = (a ^ b) ^ 1;
+          else if (n.type === 'LED') n.val = a;
+        } else if (n.type === '7SEG') {
+          n.val = (getBuilderInputVal(n.id, 0) << 0) | (getBuilderInputVal(n.id, 1) << 1) | (getBuilderInputVal(n.id, 2) << 2) | (getBuilderInputVal(n.id, 3) << 3);
+        }
+      });
+    }
+  };
+
+  if (!clockPulse) {
+    builderNodes.forEach(n => { if (n.type === 'CLK') n.val = 0; });
+    evalCombinational();
+    builderNodes.forEach(n => {
+      if (['SR-FF', 'JK-FF', 'D-FF', 'T-FF'].includes(n.type)) {
+        n.prevClk = getBuilderInputVal(n.id, 1);
+      }
+    });
+    return;
+  }
+
+  // Ensure pre-pulse prevClk is captured at CLK=0
+  builderNodes.forEach(n => { if (n.type === 'CLK') n.val = 0; });
+  evalCombinational();
+  builderNodes.forEach(n => {
+    if (['SR-FF', 'JK-FF', 'D-FF', 'T-FF'].includes(n.type)) {
+      n.prevClk = getBuilderInputVal(n.id, 1);
+    }
+  });
+
+  // Rising edge of master CLK (0 -> 1) + iterative ripple propagation (edge-triggered)
+  builderNodes.forEach(n => { if (n.type === 'CLK') n.val = 1; });
+  evalCombinational();
+
+  for (let wave = 0; wave < 6; wave++) {
+    const nextFF = {};
+    let triggeredAny = false;
+    builderNodes.forEach(n => {
+      if (['SR-FF', 'JK-FF', 'D-FF', 'T-FF'].includes(n.type)) {
+        const clkIn = getBuilderInputVal(n.id, 1);
+        if (n.prevClk === 0 && clkIn === 1) {
+          const p0 = getBuilderInputVal(n.id, 0);
+          const p2 = getBuilderInputVal(n.id, 2);
+          if (n.type === 'D-FF') nextFF[n.id] = { v: p0, inv: false };
+          else if (n.type === 'T-FF') nextFF[n.id] = { v: n.val ^ p0, inv: false };
+          else if (n.type === 'JK-FF') nextFF[n.id] = { v: ((p0 && !n.val) || (!p2 && n.val)) ? 1 : 0, inv: false };
+          else if (n.type === 'SR-FF') {
+            if (p0 === 1 && p2 === 1) nextFF[n.id] = { v: n.val, inv: true };
+            else nextFF[n.id] = { v: (p0 || (!p2 && n.val)) ? 1 : 0, inv: false };
+          }
+          triggeredAny = true;
+        }
+        n.prevClk = clkIn;
+      }
+    });
+    if (!triggeredAny) break;
+    Object.entries(nextFF).forEach(([id, res]) => {
+      const node = builderNodes.find(x => x.id === id);
+      if (node) { node.val = res.v; node.qbar = res.v ^ 1; node.invalid = res.inv; }
+    });
+    evalCombinational();
+  }
+
+  // Return master CLK to LOW after pulse completes
+  builderNodes.forEach(n => { if (n.type === 'CLK') n.val = 0; });
+  evalCombinational();
+  builderNodes.forEach(n => {
+    if (['SR-FF', 'JK-FF', 'D-FF', 'T-FF'].includes(n.type)) {
+      n.prevClk = getBuilderInputVal(n.id, 1);
+    }
+  });
+}
+
+function drawBuilderCanvas() {
+  const svg = document.getElementById('builderSVG');
+  if (!svg) return;
+  document.getElementById('builderStats').textContent = `${builderNodes.length} components, ${builderWires.length} wires`;
+
+  const portPos = (node, isOut, idx) => {
+    const w = 84, h = 58;
+    const count = isOut ? node.outCount : node.inCount;
+    const yOff = count === 1 ? h / 2 : (h / (count + 1)) * (idx + 1);
+    return { x: isOut ? node.x + w : node.x, y: node.y + yOff };
+  };
+
+  let html = '';
+  // Draw wires
+  builderWires.forEach(w => {
+    const src = builderNodes.find(n => n.id === w.from);
+    const dst = builderNodes.find(n => n.id === w.to);
+    if (!src || !dst) return;
+    const p1 = portPos(src, true, w.fromPort);
+    const p2 = portPos(dst, false, w.toPort);
+    const val = w.fromPort === 1 ? src.qbar : src.val;
+    const midX = (p1.x + p2.x) / 2;
+    html += `<path d="M ${p1.x} ${p1.y} C ${midX} ${p1.y}, ${midX} ${p2.y}, ${p2.x} ${p2.y}" fill="none" stroke="${val ? '#10b981' : '#64748b'}" stroke-width="${val ? 2.6 : 1.8}" />`;
+  });
+
+  // Draw nodes
+  builderNodes.forEach(n => {
+    const w = 84, h = 58;
+    const active = n.val > 0;
+    html += `<g class="builder-node cursor-move" data-id="${n.id}" transform="translate(${n.x},${n.y})">`;
+    html += `<rect width="${w}" height="${h}" rx="8" fill="${active ? 'rgba(16,185,129,0.18)' : '#1e293b'}" stroke="${active ? '#10b981' : '#64748b'}" stroke-width="2" />`;
+    html += `<text x="${w / 2}" y="22" text-anchor="middle" fill="#f8fafc" font-size="11" font-family="JetBrains Mono" font-weight="bold">${n.type}</text>`;
+    html += `<text x="${w / 2}" y="42" text-anchor="middle" fill="${active ? '#34d399' : '#94a3b8'}" font-size="12" font-family="JetBrains Mono" font-weight="bold">${n.type === '7SEG' ? 'HEX ' + n.val.toString(16).toUpperCase() : 'VAL=' + n.val}</text>`;
+
+    // Input ports with pin labels
+    const inLabels = n.type === 'JK-FF' ? ['J','>','K'] : n.type === 'SR-FF' ? ['S','>','R'] : n.type === 'D-FF' ? ['D','>'] : n.type === 'T-FF' ? ['T','>'] : [];
+    for (let i = 0; i < n.inCount; i++) {
+      const yOff = n.inCount === 1 ? h / 2 : (h / (n.inCount + 1)) * (i + 1);
+      html += `<circle class="builder-port cursor-pointer" data-node="${n.id}" data-dir="in" data-port="${i}" cx="0" cy="${yOff}" r="5.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />`;
+      if (inLabels[i]) html += `<text x="8" y="${yOff + 3}" fill="#94a3b8" font-size="8" font-family="JetBrains Mono">${inLabels[i]}</text>`;
+    }
+    // Output ports
+    for (let i = 0; i < n.outCount; i++) {
+      const yOff = n.outCount === 1 ? h / 2 : (h / (n.outCount + 1)) * (i + 1);
+      html += `<circle class="builder-port cursor-pointer" data-node="${n.id}" data-dir="out" data-port="${i}" cx="${w}" cy="${yOff}" r="5.5" fill="#0f172a" stroke="#10b981" stroke-width="2" />`;
+    }
+    html += `</g>`;
+  });
+
+  svg.innerHTML = html;
+
+  // Bind port wiring clicks
+  svg.querySelectorAll('.builder-port').forEach(p => {
+    p.addEventListener('click', e => {
+      e.stopPropagation();
+      const info = { node: p.dataset.node, dir: p.dataset.dir, port: parseInt(p.dataset.port, 10) };
+      if (!builderSelectedPort) {
+        builderSelectedPort = info;
+        document.getElementById('builderWireStatus').textContent = `Selected ${info.node}:${info.dir}${info.port} — click target port`;
+      } else {
+        if (builderSelectedPort.dir === 'out' && info.dir === 'in') {
+          builderWires.push({ from: builderSelectedPort.node, fromPort: builderSelectedPort.port, to: info.node, toPort: info.port });
+        } else if (builderSelectedPort.dir === 'in' && info.dir === 'out') {
+          builderWires.push({ from: info.node, fromPort: info.port, to: builderSelectedPort.node, toPort: builderSelectedPort.port });
+        }
+        builderSelectedPort = null;
+        document.getElementById('builderWireStatus').textContent = 'Wire connected!';
+        evaluateBuilderNetlist(false);
+        drawBuilderCanvas();
+      }
+    });
+  });
+
+  // Bind dragging + SW toggle
+  svg.querySelectorAll('.builder-node').forEach(g => {
+    g.addEventListener('mousedown', e => {
+      if (e.target.classList.contains('builder-port')) return;
+      const node = builderNodes.find(x => x.id === g.dataset.id);
+      if (!node) return;
+      if (node.type === 'SW') {
+        node.val ^= 1;
+        evaluateBuilderNetlist(false);
+        drawBuilderCanvas();
+      }
+      const rect = svg.getBoundingClientRect();
+      builderDragging = node;
+      builderDragOffset = { x: e.clientX - rect.left - node.x, y: e.clientY - rect.top - node.y };
+    });
+  });
+
+  svg.onmousemove = e => {
+    if (!builderDragging) return;
+    const rect = svg.getBoundingClientRect();
+    builderDragging.x = Math.max(10, Math.min(rect.width - 95, e.clientX - rect.left - builderDragOffset.x));
+    builderDragging.y = Math.max(10, Math.min(rect.height - 70, e.clientY - rect.top - builderDragOffset.y));
+    drawBuilderCanvas();
+  };
+  svg.onmouseup = () => { builderDragging = null; };
+}
+
+/* --- MODULE 10: DIGITAL IC LABORATORY (74LS SERIES) --- */
+function renderICLabModule(root) {
+  const ic = IC_DATABASE[selectedICIndex];
+  const half = Math.ceil(ic.pins.length / 2);
+  const leftPins = ic.pins.slice(0, half);
+  const rightPins = ic.pins.slice(half).reverse();
+
+  root.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div class="lg:col-span-4 lab-panel rounded-xl p-3 space-y-2 text-xs">
+        <h3 class="font-bold text-sky-500">Verified 74LS / 74HC IC Library</h3>
+        <div class="space-y-1">
+          ${IC_DATABASE.map((item, i) => `
+            <button data-ic-idx="${i}" class="w-full text-left px-2.5 py-2 rounded-lg border transition ${i === selectedICIndex ? 'bg-sky-600 text-white border-sky-500' : 'lab-subtle hover:border-sky-500'}">
+              <div class="font-mono font-bold">${item.part}</div>
+              <div class="text-[11px] opacity-85">${item.name}</div>
+            </button>
+          `).join('')}
+        </div>
+        <div class="lab-subtle rounded-lg p-2.5 text-[11px] space-y-1">
+          <div class="font-bold text-amber-500">Logic Family Voltage Comparison</div>
+          <div>• <strong>Standard TTL / LS-TTL (74LS):</strong> V<sub>CC</sub> = 5.0V ±5% (4.75–5.25V), V<sub>IH</sub> ≥ 2.0V, V<sub>IL</sub> ≤ 0.8V.</div>
+          <div>• <strong>HC-CMOS (74HC):</strong> V<sub>CC</sub> = 2.0V – 6.0V, V<sub>IH</sub> ≥ 0.7·V<sub>CC</sub>, V<sub>IL</sub> ≤ 0.3·V<sub>CC</sub>.</div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-8 lab-panel rounded-xl p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-2">
+          <div>
+            <h3 class="font-mono font-bold text-base text-sky-500">${ic.part} — ${ic.name}</h3>
+            <p class="text-slate-500 dark:text-slate-400">${ic.pkg} | ${ic.family} | ${ic.clkEdge}</p>
+          </div>
+          <button id="btnLaunchICSim" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs">Simulate Equivalent in Lab →</button>
+        </div>
+
+        <p class="leading-relaxed">${ic.desc}</p>
+        <div class="lab-subtle rounded-lg p-2.5 font-mono text-[11px] text-emerald-500">
+          <strong>Functional Truth Summary:</strong> ${ic.truth}
+        </div>
+
+        <!-- Interactive DIP Package Pinout Diagram -->
+        <div class="flex justify-center py-2 overflow-x-auto">
+          <div class="flex items-center gap-0 font-mono text-[11px]">
+            <div class="space-y-1.5 text-right pr-2">
+              ${leftPins.map(p => `<div class="h-6 flex items-center justify-end gap-1.5"><span class="text-slate-400 hidden sm:inline">${p.fn}</span><span class="font-bold text-sky-400">${p.name}</span><span class="px-1.5 py-0.5 rounded bg-slate-700 text-white">${p.n}</span></div>`).join('')}
+            </div>
+            <div class="w-28 sm:w-36 bg-slate-900 border-2 border-slate-600 rounded-lg py-4 px-2 flex flex-col items-center justify-center relative shadow-inner" style="min-height:${half * 30}px">
+              <div class="w-6 h-3 rounded-b-full bg-slate-700 absolute top-0"></div>
+              <div class="font-bold text-slate-200 text-center text-xs">${ic.part}</div>
+              <div class="text-[10px] text-slate-400 mt-1">${ic.pkg}</div>
+            </div>
+            <div class="space-y-1.5 text-left pl-2">
+              ${rightPins.map(p => `<div class="h-6 flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-slate-700 text-white">${p.n}</span><span class="font-bold text-emerald-400">${p.name}</span><span class="text-slate-400 hidden sm:inline">${p.fn}</span></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  root.querySelectorAll('[data-ic-idx]').forEach(b => {
+    b.addEventListener('click', () => {
+      selectedICIndex = parseInt(b.dataset.icIdx, 10);
+      renderICLabModule(root);
+    });
+  });
+
+  document.getElementById('btnLaunchICSim').addEventListener('click', () => {
+    const targetMod = ic.simType === 'decade' ? 'modn_decade' : ic.simType === 'async_up' ? 'async_counters' : ic.simType === 'universal' ? 'reg_shift_usr' : ['piso', 'sipo'].includes(ic.simType) ? 'reg_basic' : 'sync_counters';
+    selectModule(targetMod);
+    sim.configure(ic.simType);
+    renderControlsForModule(targetMod);
+    renderAllSimViews();
+    showToast(`Loaded ${ic.part} functional simulation!`);
+  });
+}
+
+/* --- MODULE 11: HANDWRITTEN FORMULA NOTEBOOK --- */
+function renderNotebookModule(root) {
+  root.innerHTML = `
+    <div class="space-y-4">
+      <div class="lab-panel rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="font-semibold">Professor's Handwritten Engineering Notebook (Selectable Accessible Math)</span>
+        <button onclick="window.print()" class="px-3 py-1 rounded bg-sky-600 text-white font-semibold">Print / Save PDF</button>
+      </div>
+      <div class="grid grid-cols-1 gap-4">
+        ${NOTEBOOK_TOPICS.map(t => `
+          <article class="notebook-paper rounded-xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-blue-900/10 text-blue-900 font-bold">${t.section}</span>
+              <span class="hand-note">GATE ECE Essential!</span>
+            </div>
+            <h3 class="hand-title mt-1">${t.title}</h3>
+            <div class="my-2 p-2.5 rounded bg-white/80 border-l-4 border-blue-700 font-mono text-xs sm:text-sm font-bold text-slate-900 select-text">
+              ${t.formula}
+            </div>
+            <p class="text-xs"><strong>Variables:</strong> ${t.vars}</p>
+            <p class="text-xs"><strong>Step-by-Step Derivation:</strong> ${t.derivation}</p>
+            <p class="text-xs text-emerald-900"><strong>Solved Example:</strong> ${t.example}</p>
+            <div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+              <div class="p-2 rounded bg-emerald-100/80 border border-emerald-400"><strong>GATE Shortcut:</strong> ${t.shortcut}</div>
+              <div class="p-2 rounded bg-rose-100/80 border border-rose-400"><strong>Common Mistake:</strong> ${t.mistake}</div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/* --- MODULE 12: GATE SHORTCUT MASTER --- */
+function renderShortcutsModule(root) {
+  root.innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      ${SHORTCUT_ITEMS.map(s => `
+        <div class="lab-panel rounded-xl p-4 space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm text-sky-500">${s.title}</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded lab-subtle">${s.cat}</span>
+          </div>
+          <div class="p-2 rounded lab-subtle font-mono font-bold text-emerald-500 text-xs">${s.formula}</div>
+          <div><strong class="text-rose-500">Exam Trap:</strong> ${s.trap}</div>
+          <div><strong class="text-sky-500">Quick Verification:</strong> ${s.verify}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+/* --- MODULE 13: GATE PYQ & PRACTICE QUESTION ENGINE --- */
+function renderGatePYQModule(root) {
+  const filtered = GATE_QUESTIONS.filter(q => {
+    if (quizFilter === 'PYQ') return q.isVerifiedPYQ;
+    if (quizFilter === 'PRAC') return !q.isVerifiedPYQ;
+    return true;
+  });
+
+  let score = 0, maxMarks = 0;
+  const weakTopics = {};
+  if (quizSubmitted) {
+    filtered.forEach(q => {
+      maxMarks += q.marks;
+      const uAns = quizAnswers[q.id];
+      let correct = false;
+      if (q.type === 'NAT') {
+        correct = Math.abs(parseFloat(uAns) - parseFloat(q.answer)) <= (q.tolerance || 0.05);
+      } else if (q.type === 'MSQ') {
+        const a = Array.isArray(uAns) ? [...uAns].sort().join('|') : '';
+        const b = [...q.answer].sort().join('|');
+        correct = a === b;
+      } else {
+        correct = uAns === q.answer;
+      }
+      if (correct) score += q.marks;
+      else weakTopics[q.topic] = (weakTopics[q.topic] || 0) + 1;
+    });
+  }
+
+  root.innerHTML = `
+    <div class="space-y-3 text-xs">
+      <div class="lab-panel rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button data-qfilt="ALL" class="px-2.5 py-1 rounded font-semibold ${quizFilter === 'ALL' ? 'bg-sky-600 text-white' : 'lab-subtle'}">All (${GATE_QUESTIONS.length})</button>
+          <button data-qfilt="PYQ" class="px-2.5 py-1 rounded font-semibold ${quizFilter === 'PYQ' ? 'bg-emerald-600 text-white' : 'lab-subtle'}">Verified GATE PYQs (${GATE_QUESTIONS.filter(x => x.isVerifiedPYQ).length})</button>
+          <button data-qfilt="PRAC" class="px-2.5 py-1 rounded font-semibold ${quizFilter === 'PRAC' ? 'bg-sky-600 text-white' : 'lab-subtle'}">GATE-Style Practice (${GATE_QUESTIONS.filter(x => !x.isVerifiedPYQ).length})</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="quizTimerDisplay" class="font-mono px-2 py-1 rounded lab-subtle">Timer: ${Math.floor(quizTimerSec / 60)}m ${quizTimerSec % 60}s</span>
+          <button id="btnStartTimer" class="px-2.5 py-1 rounded lab-subtle hover:border-sky-500">Start Timed Mock</button>
+          <button id="btnSubmitQuiz" class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Evaluate Answers</button>
+          <button id="btnResetQuiz" class="px-2.5 py-1 rounded lab-subtle">Reset</button>
+        </div>
+      </div>
+
+      ${quizSubmitted ? `
+        <div class="lab-panel rounded-xl p-3 border-l-4 border-emerald-500 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm">Score: ${score} / ${maxMarks} Marks (${maxMarks ? ((score / maxMarks) * 100).toFixed(0) : 0}%)</div>
+            <div class="text-slate-500 dark:text-slate-400">Weak Topics Identified: ${Object.keys(weakTopics).length ? Object.keys(weakTopics).join(', ') : 'None — Strong Mastery!'}</div>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="space-y-3">
+        ${filtered.map((q, idx) => `
+          <div class="lab-panel rounded-xl p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold ${q.isVerifiedPYQ ? 'bg-emerald-500/20 text-emerald-500' : 'bg-sky-500/20 text-sky-500'}">${q.source}</span>
+                <span class="px-2 py-0.5 rounded lab-subtle font-mono text-[10px]">${q.type} | ${q.marks} Mark(s) | ${q.difficulty}</span>
+              </div>
+              <span class="text-[11px] text-slate-400">${q.topic}</span>
+            </div>
+            <p class="font-medium text-sm leading-relaxed">Q${idx + 1}. ${q.question}</p>
+
+            ${q.type === 'NAT' ? `
+              <input type="number" step="any" data-nat="${q.id}" value="${quizAnswers[q.id] || ''}" placeholder="Enter numerical answer..." class="w-48 p-2 rounded lab-subtle font-mono" />
+            ` : `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${q.options.map(opt => {
+                  const checked = q.type === 'MSQ' ? (Array.isArray(quizAnswers[q.id]) && quizAnswers[q.id].includes(opt)) : quizAnswers[q.id] === opt;
+                  return `
+                    <label class="flex items-center gap-2 p-2 rounded-lg lab-subtle cursor-pointer hover:border-sky-500 ${checked ? 'ring-1 ring-sky-500' : ''}">
+                      <input type="${q.type === 'MSQ' ? 'checkbox' : 'radio'}" name="q_${q.id}" value="${opt}" ${checked ? 'checked' : ''} data-qopt="${q.id}" data-qtype="${q.type}" />
+                      <span>${opt}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+            `}
+
+            ${quizSubmitted ? `
+              <div class="p-3 rounded-lg lab-subtle space-y-1 text-[11px] border-l-4 border-sky-500">
+                <div><strong class="text-emerald-500">Correct Answer:</strong> ${Array.isArray(q.answer) ? q.answer.join(' ; ') : q.answer}</div>
+                <div><strong class="text-sky-500">GATE Shortcut:</strong> ${q.shortcut}</div>
+                <div><strong>Detailed Solution:</strong> ${q.solution}</div>
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  root.querySelectorAll('[data-qfilt]').forEach(b => b.addEventListener('click', () => { quizFilter = b.dataset.qfilt; renderGatePYQModule(root); }));
+  root.querySelectorAll('[data-nat]').forEach(inp => inp.addEventListener('input', () => { quizAnswers[inp.dataset.nat] = inp.value; }));
+  root.querySelectorAll('[data-qopt]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const id = inp.dataset.qopt;
+      if (inp.dataset.qtype === 'MSQ') {
+        const cur = Array.isArray(quizAnswers[id]) ? quizAnswers[id] : [];
+        if (inp.checked) quizAnswers[id] = [...cur, inp.value];
+        else quizAnswers[id] = cur.filter(v => v !== inp.value);
+      } else {
+        quizAnswers[id] = inp.value;
+      }
+    });
+  });
+
+  document.getElementById('btnStartTimer').addEventListener('click', () => {
+    clearInterval(quizInterval);
+    quizTimerSec = 0;
+    quizInterval = setInterval(() => {
+      quizTimerSec++;
+      const el = document.getElementById('quizTimerDisplay');
+      if (el) el.textContent = `Timer: ${Math.floor(quizTimerSec / 60)}m ${quizTimerSec % 60}s`;
+    }, 1000);
+    showToast('Timed mock test started!');
+  });
+
+  document.getElementById('btnSubmitQuiz').addEventListener('click', () => {
+    clearInterval(quizInterval);
+    quizSubmitted = true;
+    renderGatePYQModule(root);
+  });
+
+  document.getElementById('btnResetQuiz').addEventListener('click', () => {
+    clearInterval(quizInterval);
+    quizTimerSec = 0;
+    quizAnswers = {};
+    quizSubmitted = false;
+    renderGatePYQModule(root);
+  });
+}
+
+/* --- MODULE 14: TROUBLESHOOTING & FAULT INJECTION LAB --- */
+function renderTroubleshootModule(root) {
+  const activeF = FAULT_SCENARIOS.find(f => f.id === sim.activeFault) || FAULT_SCENARIOS[0];
+  root.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs">
+      <div class="lg:col-span-5 lab-panel rounded-xl p-4 space-y-2.5">
+        <h3 class="font-bold text-rose-500 text-sm">Inject Hardware Fault into Live Engine</h3>
+        <div class="space-y-1.5">
+          ${FAULT_SCENARIOS.map(f => `
+            <button data-fault="${f.id}" class="w-full text-left p-2.5 rounded-lg border transition ${sim.activeFault === f.id ? 'bg-rose-600 text-white border-rose-500' : 'lab-subtle hover:border-rose-500'}">
+              <div class="font-semibold">${f.name}</div>
+              <div class="text-[11px] opacity-85 truncate">${f.symptom}</div>
+            </button>
+          `).join('')}
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button id="tsStepBtn" class="flex-1 py-2 rounded bg-sky-600 text-white font-semibold">Step CLK &amp; Probe Waveform</button>
+          <button id="tsResetBtn" class="px-3 py-2 rounded lab-subtle font-semibold">Reset Circuit</button>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 lab-panel rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+          <h3 class="font-bold text-sm">Diagnostic Report: ${activeF.name}</h3>
+          <span class="font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-500">Current State: ${sim.getBinaryStringMSBFirst()} (${sim.getStateValue()})</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="lab-subtle p-3 rounded-lg"><strong>1. Symptoms:</strong><p class="mt-1">${activeF.symptom}</p></div>
+          <div class="lab-subtle p-3 rounded-lg"><strong>2. Root Cause:</strong><p class="mt-1">${activeF.cause}</p></div>
+          <div class="lab-subtle p-3 rounded-lg"><strong>3. Diagnostic Procedure:</strong><p class="mt-1">${activeF.diag}</p></div>
+          <div class="lab-subtle p-3 rounded-lg border-l-4 border-emerald-500"><strong>4. Corrective Action:</strong><p class="mt-1">${activeF.fix}</p></div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-900 text-slate-200 font-mono text-[11px]">
+          Live Engine Log: ${sim.lastEventNote} | Target Topology: ${sim.mode.toUpperCase()} (${sim.bits}-bit)
+        </div>
+      </div>
+    </div>
+  `;
+
+  root.querySelectorAll('[data-fault]').forEach(b => {
+    b.addEventListener('click', () => {
+      const fid = b.dataset.fault;
+      if (fid === 'wrong_edge') sim.configure('async_up', { bits: 3 });
+      else if (fid === 'missing_reset') sim.configure('decade', { modulus: 10 });
+      else if (fid === 'broken_feedback') sim.configure('ring', { bits: 4 });
+      sim.activeFault = fid;
+      sim.stepClock();
+      renderTroubleshootModule(root);
+      renderWaveformAnalyzer();
+    });
+  });
+
+  document.getElementById('tsStepBtn').addEventListener('click', () => {
+    sim.stepClock();
+    renderTroubleshootModule(root);
+    renderWaveformAnalyzer();
+  });
+  document.getElementById('tsResetBtn').addEventListener('click', () => {
+    sim.resetSimulation();
+    renderTroubleshootModule(root);
+    renderWaveformAnalyzer();
+  });
+
+  renderWaveformAnalyzer();
+}
+
+/* --- MODULE 15: 21-SECTION EXPERIMENT REPORT GENERATOR --- */
+function renderReportGeneratorModule(root) {
+  const design = generateCounterDesignData(sim.bits, sim.mode, sim.ffType, ['modn', 'decade'].includes(sim.mode) ? sim.modulus : null);
+  const tm = sim.getTimingMetrics();
+
+  root.innerHTML = `
+    <div class="space-y-3 text-xs">
+      <div class="lab-panel rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 no-print">
+        <div class="flex items-center gap-2">
+          <span class="font-bold">Report Style:</span>
+          <select id="repStyleSel" class="p-1.5 rounded lab-subtle">
+            <option value="tech">Professional Technical Lab Report</option>
+            <option value="hand">Handwritten Engineering Notebook Style</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button id="repExportHTML" class="px-3 py-1.5 rounded bg-sky-600 text-white font-semibold">Download HTML</button>
+          <button id="repExportCSV" class="px-3 py-1.5 rounded bg-emerald-600 text-white font-semibold">Download Obs CSV</button>
+          <button onclick="window.print()" class="px-3 py-1.5 rounded lab-subtle font-semibold">Print / Save PDF</button>
+        </div>
+      </div>
+
+      <div id="reportPaper" class="lab-panel rounded-xl p-6 space-y-4 leading-relaxed">
+        <div class="border-b border-slate-500/40 pb-3">
+          <div class="text-[11px] font-mono uppercase text-sky-500">Digital Electronics Simulation Laboratory — GATE ECE</div>
+          <h2 class="text-xl font-bold mt-1">Experiment Report: ${sim.mode.toUpperCase()} (${sim.ffs.length}-Bit, ${sim.ffType} Flip-Flop)</h2>
+          <p class="text-slate-500 dark:text-slate-400">Generated live from Unified Simulation Engine | Clock Cycles Recorded: ${sim.clkCount}</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div><strong>1. Experiment No.:</strong> EXP-${sim.mode.toUpperCase()}-01</div>
+          <div><strong>2. Aim:</strong> Design, construct, simulate, and verify a ${sim.ffs.length}-bit ${sim.mode.toUpperCase()} sequential circuit using ${sim.ffType} flip-flops.</div>
+          <div><strong>3. Apparatus Required:</strong> ${sim.ffs.length}× ${sim.ffType} Flip-Flops, Clock Pulse Generator (${sim.clkFreqHz} Hz), Logic Gates, Multi-Channel Logic Analyzer.</div>
+          <div><strong>4. Component Specs:</strong> V<sub>CC</sub> = 5V (LS-TTL), t<sub>CQ</sub> = ${sim.t_pd} ns, t<sub>setup</sub> = ${sim.t_setup} ns, Edge = ${sim.edge}.</div>
+        </div>
+
+        <div>
+          <strong>5–12. Theory, Design Equations &amp; Circuit Operation:</strong>
+          <div class="mt-1 p-2.5 rounded lab-subtle font-mono text-[11px]">
+            ${design.equations.map(e => `<div>• ${e}</div>`).join('')}
+          </div>
+        </div>
+
+        <div>
+          <strong>13–14. Procedure &amp; Actual Simulated Observation Table (${sim.history.length} captured samples):</strong>
+          <div class="mt-1 overflow-x-auto">${buildObservationTableHTML()}</div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <strong>15–17. Timing &amp; Calculations:</strong>
+            <p class="font-mono text-[11px] mt-1">Worst-case path delay = ${tm.isRipple ? tm.tRipple : tm.tSyncPath} ns → Max operating frequency f<sub>max</sub> = ${tm.fMaxMHz.toFixed(2)} MHz.</p>
+          </div>
+          <div>
+            <strong>18–20. Troubleshooting, Result &amp; Precautions:</strong>
+            <p class="mt-1">Verified state transitions match theoretical excitation equations. Precaution: Always verify active clock edge polarity and clear/preset priority before clocking.</p>
+          </div>
+        </div>
+
+        <div>
+          <strong>21. Viva-Voce Questions:</strong>
+          <ol class="list-decimal pl-5 mt-1 space-y-0.5">
+            <li>Why does a synchronous counter achieve a higher f<sub>max</sub> than an asynchronous ripple counter?</li>
+            <li>How many unused states exist in a 4-bit BCD decade counter and how is self-starting verified?</li>
+            <li>What is the difference between a 4-bit Ring counter and a 4-bit Johnson counter in state count and feedback?</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('repStyleSel').addEventListener('change', e => {
+    const paper = document.getElementById('reportPaper');
+    if (e.target.value === 'hand') paper.className = 'notebook-paper rounded-xl p-6 space-y-4';
+    else paper.className = 'lab-panel rounded-xl p-6 space-y-4 leading-relaxed';
+  });
+
+  document.getElementById('repExportHTML').addEventListener('click', () => {
+    const htmlContent = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Lab Report</title><style>body{font-family:sans-serif;max-width:850px;margin:2rem auto;line-height:1.5}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:center}</style></head><body>${document.getElementById('reportPaper').innerHTML}
+<a href="index.html" style="position:fixed;bottom:16px;right:16px;background:#0d6efd;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,0.2);z-index:9999;">&larr; Home</a>
+</body></html>`;
+    downloadBlob(htmlContent, `lab_report_${sim.mode}.html`, 'text/html');
+  });
+
+  document.getElementById('repExportCSV').addEventListener('click', exportObservationCSV);
+}
+
+/* ============================================================================
+   8. GLOBAL CONTROLS, EXPORTS & INITIALIZATION
+   ============================================================================ */
+
+function downloadBlob(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast(`Exported ${filename}`);
+}
+
+function exportObservationCSV() {
+  const header = 'Clock_Pulse,Present_State_Bin,Next_State_Bin,Decimal,TC_or_SerOut,Operation_Note\n';
+  const body = sim.history.map(r => `${r.clk},"${r.preBin}","${r.bin}",${r.dec},${r.tc || r.serOut},"${r.note.replace(/"/g, "'")}"`).join('\n');
+  downloadBlob(header + body, `observation_table_${sim.mode}.csv`, 'text/csv');
+}
+
+function startSimulation() {
+  stopSimulation();
+  const intervalMs = Math.max(80, Math.round(1000 / sim.clkFreqHz));
+  document.getElementById('simStatusBadge').textContent = 'RUNNING';
+  document.getElementById('simStatusBadge').className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-mono';
+  runTimer = setInterval(() => {
+    sim.stepClock();
+    renderAllSimViews();
+  }, intervalMs);
+}
+
+function stopSimulation() {
+  if (runTimer) clearInterval(runTimer);
+  runTimer = null;
+  document.getElementById('simStatusBadge').textContent = 'PAUSED';
+  document.getElementById('simStatusBadge').className = 'px-1.5 py-0.5 rounded bg-slate-500/20 font-mono';
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  // Transport bindings
+  document.getElementById('btnRun').addEventListener('click', startSimulation);
+  document.getElementById('btnPause').addEventListener('click', stopSimulation);
+  document.getElementById('btnStep').addEventListener('click', () => {
+    stopSimulation();
+    sim.stepClock();
+    renderAllSimViews();
+  });
+  document.getElementById('btnReset').addEventListener('click', () => {
+    stopSimulation();
+    sim.resetSimulation();
+    renderAllSimViews();
+  });
+
+  document.getElementById('globalClkHz').addEventListener('input', e => {
+    sim.clkFreqHz = parseFloat(e.target.value);
+    document.getElementById('globalClkHzVal').textContent = `${sim.clkFreqHz.toFixed(1)} Hz`;
+    if (runTimer) startSimulation();
+    renderRightPanel();
+  });
+
+  document.getElementById('globalTimingMode').addEventListener('change', e => {
+    sim.timingMode = e.target.value;
+    renderWaveformAnalyzer();
+  });
+
+  // Theme Toggle
+  document.getElementById('btnTheme').addEventListener('click', () => {
+    const html = document.documentElement;
+    html.classList.toggle('dark');
+    document.getElementById('themeIcon').textContent = html.classList.contains('dark') ? '☀️' : '🌙';
+  });
+
+  // Sidebar toggle (mobile)
+  document.getElementById('btnToggleSidebar').addEventListener('click', () => {
+    const sb = document.getElementById('moduleSidebar');
+    sb.classList.toggle('hidden');
+    sb.classList.toggle('fixed');
+    sb.classList.toggle('inset-y-12');
+    sb.classList.toggle('left-0');
+  });
+
+  document.getElementById('moduleSearch').addEventListener('input', e => renderSidebar(e.target.value));
+
+  // Sub-tabs
+  document.getElementById('btnViewSim').addEventListener('click', () => { activeSubView = 'sim'; updateSubTabButtons(); renderCenterWorkspace(); });
+  document.getElementById('btnViewTheory').addEventListener('click', () => { activeSubView = 'theory'; updateSubTabButtons(); renderCenterWorkspace(); });
+  document.getElementById('btnViewStateDiag').addEventListener('click', () => { activeSubView = 'stateDiag'; updateSubTabButtons(); renderCenterWorkspace(); });
+  document.getElementById('btnViewObs').addEventListener('click', () => { activeSubView = 'obs'; updateSubTabButtons(); renderCenterWorkspace(); });
+  document.getElementById('btnQuickReport').addEventListener('click', () => selectModule('report_gen'));
+
+  // Waveform buttons
+  document.getElementById('btnClearWave').addEventListener('click', () => { sim.history = []; sim.recordSnapshot('CLEARED', []); renderWaveformAnalyzer(); });
+  document.getElementById('btnExportSVG').addEventListener('click', () => {
+    const svg = document.getElementById('logicAnalyzerSVG');
+    if (svg) downloadBlob(svg.outerHTML, `timing_diagram_${sim.mode}.svg`, 'image/svg+xml');
+  });
+  document.getElementById('btnExportCSV').addEventListener('click', exportObservationCSV);
+
+  // Automated Verification Suite Modal
+  document.getElementById('btnRunTests').addEventListener('click', () => {
+    const res = runAutomatedValidationSuite();
+    const passed = res.filter(r => r.pass).length;
+    document.getElementById('verifyResultsBody').innerHTML = `
+      <div class="p-2.5 rounded-lg ${passed === res.length ? 'bg-emerald-500/20 text-emerald-500' : 'bg-rose-500/20 text-rose-500'} font-bold text-sm mb-2">
+        Result: ${passed} / ${res.length} Automated Logic Verification Tests PASSED
+      </div>
+      ${res.map(r => `
+        <div class="flex items-center justify-between p-2 rounded lab-subtle">
+          <span><strong class="${r.pass ? 'text-emerald-500' : 'text-rose-500'}">[${r.pass ? 'PASS' : 'FAIL'}]</strong> ${r.name}</span>
+          <span class="text-slate-400 text-[11px]">${r.detail}</span>
+        </div>
+      `).join('')}
+    `;
+    document.getElementById('verifyModal').classList.remove('hidden');
+  });
+  document.getElementById('btnCloseVerify').addEventListener('click', () => document.getElementById('verifyModal').classList.add('hidden'));
+
+  // Initialize default module (Async Ripple Counter is super visual on open, or Flip-Flop Lab)
+  renderSidebar();
+  selectModule('async_counters');
+  // Pre-step 3 clock edges so waveforms & observation table open rich and immediately usable!
+  sim.stepClock();
+  sim.stepClock();
+  sim.stepClock();
+  renderAllSimViews();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ECE Virtual Labs</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 1100px; margin: 40px auto; padding: 0 20px; background: #f8f9fa; color: #212529; }
+    h1 { border-bottom: 2px solid #0d6efd; padding-bottom: 10px; }
+    #search { width: 100%; padding: 12px; font-size: 16px; margin: 16px 0 24px; border: 1px solid #ced4da; border-radius: 6px; box-sizing: border-box; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .card { background: #fff; padding: 18px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); text-decoration: none; color: inherit; border: 1px solid transparent; transition: transform 0.15s, border-color 0.15s; }
+    .card:hover { border-color: #0d6efd; transform: translateY(-2px); }
+    .card h3 { margin: 0 0 8px 0; color: #0d6efd; font-size: 1.05rem; }
+    .card p { margin: 0; font-size: 0.8rem; color: #6c757d; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>ECE Virtual Labs (41 Simulations)</h1>
+  <input type="text" id="search" placeholder="Search simulations..." onkeyup="filterCards()">
+  <div class="grid" id="grid">
+    <a href="ac_circuit_analysis_resonance_simulation_laboratory_gate_ece.html" class="card"><h3>AC Circuit Analysis & Resonance Simulation Laboratory — GATE ECE</h3><p>ac_circuit_analysis_resonance_simulation_laboratory_gate_ece.html</p></a>
+    <a href="analoglab_ece_active_filters_oscillators_frequency_compensation_simulator_gate_ece.html" class="card"><h3>AnalogLab ECE — Active Filters, Oscillators &amp; Frequency Compensation Simulator (GATE ECE)</h3><p>analoglab_ece_active_filters_oscillators_frequency_compensation_simulator_gate_ece.html</p></a>
+    <a href="aptitude_master_lab_quantitative_analytical_spatial_intelligence_simulator.html" class="card"><h3>Aptitude Master Lab — Quantitative, Analytical & Spatial Intelligence Simulator</h3><p>aptitude_master_lab_quantitative_analytical_spatial_intelligence_simulator.html</p></a>
+    <a href="bjt_biasing_amplifiers_interactive_simulation_laboratory_for_gate_ece.html" class="card"><h3>BJT Biasing & Amplifiers – Interactive Simulation Laboratory for GATE ECE</h3><p>bjt_biasing_amplifiers_interactive_simulation_laboratory_for_gate_ece.html</p></a>
+    <a href="calculus_virtual_simulation_laboratory_gate_ece.html" class="card"><h3>CALCULUS VIRTUAL SIMULATION LABORATORY – GATE ECE</h3><p>calculus_virtual_simulation_laboratory_gate_ece.html</p></a>
+    <a href="counters_registers_gate_ece_interactive_digital_simulation_laboratory.html" class="card"><h3>Counters & Registers — GATE ECE Interactive Digital Simulation Laboratory</h3><p>counters_registers_gate_ece_interactive_digital_simulation_laboratory.html</p></a>
+    <a href="differential_equations_virtual_simulation_laboratory_gate_ece.html" class="card"><h3>DIFFERENTIAL EQUATIONS VIRTUAL SIMULATION LABORATORY – GATE ECE</h3><p>differential_equations_virtual_simulation_laboratory_gate_ece.html</p></a>
+    <a href="diode_circuits_interactive_simulation_laboratory_for_gate_ece.html" class="card"><h3>Diode Circuits – Interactive Simulation Laboratory for GATE ECE</h3><p>diode_circuits_interactive_simulation_laboratory_for_gate_ece.html</p></a>
+    <a href="ece_formula_lab_mnemonic_simulator.html" class="card"><h3>ECE Formula Lab &amp; Mnemonic Simulator</h3><p>ece_formula_lab_mnemonic_simulator.html</p></a>
+    <a href="ece_formula_master_complete_electronics_communication_engineering_formula_encyclopedia_simulator.html" class="card"><h3>ECE Formula Master — Complete Electronics & Communication Engineering Formula Encyclopedia & Simulator</h3><p>ece_formula_master_complete_electronics_communication_engineering_formula_encyclopedia_simulator.html</p></a>
+    <a href="em_lab_pro_complete_3d_antenna_simulation_design_virtual_laboratory.html" class="card"><h3>EM-Lab Pro | Complete 3D Antenna Simulation &amp; Design Virtual Laboratory</h3><p>em_lab_pro_complete_3d_antenna_simulation_design_virtual_laboratory.html</p></a>
+    <a href="gate_ece_3d_interactive_vector_analysis_simulation_laboratory.html" class="card"><h3>GATE ECE – 3D Interactive Vector Analysis Simulation Laboratory</h3><p>gate_ece_3d_interactive_vector_analysis_simulation_laboratory.html</p></a>
+    <a href="gate_ece_analog_communication_interactive_simulation_lab_am_fm_pm.html" class="card"><h3>GATE ECE Analog Communication Interactive Simulation Lab — AM, FM & PM</h3><p>gate_ece_analog_communication_interactive_simulation_lab_am_fm_pm.html</p></a>
+    <a href="gate_ece_analog_electronics_interactive_simulation_laboratory_differential_amplifiers_current_mirrors_op_amps.html" class="card"><h3>GATE ECE Analog Electronics Interactive Simulation Laboratory — Differential Amplifiers, Current Mirrors &amp; Op-Amps</h3><p>gate_ece_analog_electronics_interactive_simulation_laboratory_differential_amplifiers_current_mirrors_op_amps.html</p></a>
+    <a href="gate_ece_antennas_electromagnetic_radiation_interactive_virtual_simulation_lab.html" class="card"><h3>GATE ECE Antennas & Electromagnetic Radiation — Interactive Virtual Simulation Lab</h3><p>gate_ece_antennas_electromagnetic_radiation_interactive_virtual_simulation_lab.html</p></a>
+    <a href="gate_ece_communication_receivers_detection_virtual_simulation_lab.html" class="card"><h3>GATE ECE — Communication Receivers & Detection Virtual Simulation Lab</h3><p>gate_ece_communication_receivers_detection_virtual_simulation_lab.html</p></a>
+    <a href="gate_ece_complete_digital_electronics_interactive_simulation_laboratory.html" class="card"><h3>GATE ECE – Complete Digital Electronics Interactive Simulation Laboratory</h3><p>gate_ece_complete_digital_electronics_interactive_simulation_laboratory.html</p></a>
+    <a href="gate_ece_control_systems_lab_time_response_steady_state_error_simulator.html" class="card"><h3>GATE ECE Control Systems Lab — Time Response & Steady-State Error Simulator</h3><p>gate_ece_control_systems_lab_time_response_steady_state_error_simulator.html</p></a>
+    <a href="gate_ece_control_systems_simulation_laboratory.html" class="card"><h3>GATE ECE Control Systems Simulation Laboratory</h3><p>gate_ece_control_systems_simulation_laboratory.html</p></a>
+    <a href="gate_ece_control_systems_simulation_laboratory_sse_stability_root_locus.html" class="card"><h3>GATE ECE Control Systems Simulation Laboratory — SSE, Stability &amp; Root Locus</h3><p>gate_ece_control_systems_simulation_laboratory_sse_stability_root_locus.html</p></a>
+    <a href="gate_ece_digital_performance_error_control_coding_virtual_simulation_lab.html" class="card"><h3>GATE ECE — Digital Performance &amp; Error Control Coding Virtual Simulation Lab</h3><p>gate_ece_digital_performance_error_control_coding_virtual_simulation_lab.html</p></a>
+    <a href="gate_ece_electromagnetic_fields_virtual_simulation_laboratory.html" class="card"><h3>GATE ECE Electromagnetic Fields — Virtual Simulation Laboratory</h3><p>gate_ece_electromagnetic_fields_virtual_simulation_laboratory.html</p></a>
+    <a href="gate_ece_electromagnetic_waves_maxwell_s_equations_virtual_simulation_lab.html" class="card"><h3>GATE ECE — Electromagnetic Waves &amp; Maxwell’s Equations Virtual Simulation Lab</h3><p>gate_ece_electromagnetic_waves_maxwell_s_equations_virtual_simulation_lab.html</p></a>
+    <a href="gate_ece_information_theory_source_coding_virtual_simulation_lab.html" class="card"><h3>GATE ECE — Information Theory &amp; Source Coding Virtual Simulation Lab</h3><p>gate_ece_information_theory_source_coding_virtual_simulation_lab.html</p></a>
+    <a href="gate_ece_interactive_active_filters_simulation_laboratory.html" class="card"><h3>GATE ECE – Interactive Active Filters Simulation Laboratory</h3><p>gate_ece_interactive_active_filters_simulation_laboratory.html</p></a>
+    <a href="gate_ece_interactive_diode_circuits_simulation_laboratory.html" class="card"><h3>GATE ECE Interactive Diode Circuits Simulation Laboratory</h3><p>gate_ece_interactive_diode_circuits_simulation_laboratory.html</p></a>
+    <a href="gate_ece_optical_fibre_communication_systems_virtual_simulation_laboratory.html" class="card"><h3>GATE ECE Optical Fibre Communication Systems – Virtual Simulation Laboratory</h3><p>gate_ece_optical_fibre_communication_systems_virtual_simulation_laboratory.html</p></a>
+    <a href="gate_ece_pulse_modulation_digital_modulation_digital_receivers_virtual_simulation_lab.html" class="card"><h3>GATE ECE — Pulse Modulation, Digital Modulation &amp; Digital Receivers Virtual Simulation Lab</h3><p>gate_ece_pulse_modulation_digital_modulation_digital_receivers_virtual_simulation_lab.html</p></a>
+    <a href="gate_ece_random_processes_noise_interactive_simulation_lab.html" class="card"><h3>GATE ECE — Random Processes &amp; Noise Interactive Simulation Lab</h3><p>gate_ece_random_processes_noise_interactive_simulation_lab.html</p></a>
+    <a href="gate_ece_transmission_lines_smith_chart_s_parameters_virtual_lab.html" class="card"><h3>GATE ECE – Transmission Lines, Smith Chart &amp; S-Parameters Virtual Lab</h3><p>gate_ece_transmission_lines_smith_chart_s_parameters_virtual_lab.html</p></a>
+    <a href="gate_ece_waveguides_microwave_engineering_virtual_simulation_lab.html" class="card"><h3>GATE ECE Waveguides &amp; Microwave Engineering Virtual Simulation Lab</h3><p>gate_ece_waveguides_microwave_engineering_virtual_simulation_lab.html</p></a>
+    <a href="intel_8085_microprocessor_simulator_learning_platform_b_tech_ece.html" class="card"><h3>Intel 8085 Microprocessor Simulator & Learning Platform — B.Tech ECE</h3><p>intel_8085_microprocessor_simulator_learning_platform_b_tech_ece.html</p></a>
+    <a href="optical_fibres_propagation_na_modes_fibre_optics_gate_ece_virtual_simulation_laboratory.html" class="card"><h3>Optical Fibres – Propagation, NA, Modes & Fibre Optics | GATE ECE Virtual Simulation Laboratory</h3><p>optical_fibres_propagation_na_modes_fibre_optics_gate_ece_virtual_simulation_laboratory.html</p></a>
+    <a href="registers_finite_state_machines_interactive_digital_electronics_lab_gate_ece.html" class="card"><h3>Registers & Finite State Machines — Interactive Digital Electronics Lab (GATE ECE)</h3><p>registers_finite_state_machines_interactive_digital_electronics_lab_gate_ece.html</p></a>
+    <a href="semiconductor_fundamentals_interactive_simulation_laboratory_for_gate_ece.html" class="card"><h3>Semiconductor Fundamentals – Interactive Simulation Laboratory for GATE ECE</h3><p>semiconductor_fundamentals_interactive_simulation_laboratory_for_gate_ece.html</p></a>
+    <a href="semiconductor_fundamentals_virtual_laboratory_gate_ece.html" class="card"><h3>Semiconductor Fundamentals Virtual Laboratory – GATE ECE</h3><p>semiconductor_fundamentals_virtual_laboratory_gate_ece.html</p></a>
+    <a href="signal_flow_graphs_mason_s_gain_formula_gate_ece_simulation_laboratory.html" class="card"><h3>Signal Flow Graphs &amp; Mason's Gain Formula — GATE ECE Simulation Laboratory</h3><p>signal_flow_graphs_mason_s_gain_formula_gate_ece_simulation_laboratory.html</p></a>
+    <a href="sk_combinational_circuit_design_simulation_lab.html" class="card"><h3>SK | Combinational Circuit Design &amp; Simulation Lab</h3><p>sk_combinational_circuit_design_simulation_lab.html</p></a>
+    <a href="sk_gate_ece_interactive_graph_theory_simulation_laboratory.html" class="card"><h3>Sk | GATE ECE — Interactive Graph Theory Simulation Laboratory</h3><p>sk_gate_ece_interactive_graph_theory_simulation_laboratory.html</p></a>
+    <a href="two_port_networks_learning_system_master_implementation_prompt_sections_31_36_interactive_simulation_studio.html" class="card"><h3>Two-Port Networks Learning System — Master Implementation Prompt (Sections 31–36) & Interactive Simulation Studio</h3><p>two_port_networks_learning_system_master_implementation_prompt_sections_31_36_interactive_simulation_studio.html</p></a>
+    <a href="two_port_networks_virtual_laboratory.html" class="card"><h3>Two-Port Networks Virtual Laboratory</h3><p>two_port_networks_virtual_laboratory.html</p></a>
+  </div>
+  <script>
+    function filterCards() {
+      const q = document.getElementById('search').value.toLowerCase();
+      document.querySelectorAll('.card').forEach(c => {
+        c.style.display = c.innerText.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,3826 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECE Formula Lab &amp; Mnemonic Simulator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --bg-base: #0f172a;
+      --bg-surface: #131c31;
+      --bg-card: #1e293b;
+      --border-subtle: #334155;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.035) 1px, transparent 1px);
+      background-size: 32px 32px;
+      color: #e2e8f0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-mono-num {
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Publication-grade Math Typography */
+    .math-display {
+      font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+      font-size: 1.32rem;
+      line-height: 1.5;
+      color: #f8fafc;
+      letter-spacing: 0.015em;
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.28rem;
+    }
+    .math-display .var {
+      font-style: italic;
+      color: #7dd3fc;
+    }
+    .math-display .op {
+      color: #94a3b8;
+      font-style: normal;
+      padding: 0 0.08rem;
+    }
+    .math-display .num {
+      color: #fcd34d;
+      font-style: normal;
+    }
+    .math-display sub, .math-display sup {
+      font-size: 0.68em;
+      line-height: 0;
+    }
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 0.22rem;
+      font-size: 0.9em;
+    }
+    .math-frac > span:first-child {
+      border-bottom: 1.5px solid #64748b;
+      padding: 0 0.3rem 0.08rem;
+      line-height: 1.15;
+    }
+    .math-frac > span:last-child {
+      padding: 0.08rem 0.3rem 0;
+      line-height: 1.15;
+    }
+    .math-sqrt {
+      display: inline-flex;
+      align-items: stretch;
+      margin: 0 0.15rem;
+    }
+    .math-sqrt-rad {
+      font-size: 1.2em;
+      line-height: 1;
+      color: #94a3b8;
+      margin-right: 1px;
+    }
+    .math-sqrt-body {
+      border-top: 1.5px solid #94a3b8;
+      padding: 0.12rem 0.25rem 0;
+      display: inline-flex;
+      align-items: center;
+    }
+    .math-over {
+      border-top: 1.5px solid #7dd3fc;
+      padding-top: 0.06rem;
+      display: inline-block;
+      line-height: 1.15;
+    }
+
+    /* Custom Oscilloscope Range Sliders */
+    input[type="range"].scope-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].scope-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"].scope-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+    input[type="range"].scope-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+    }
+
+    /* Oscilloscope Canvas Bezel */
+    .scope-screen {
+      background: radial-gradient(circle at 50% 45%, #0c192c 0%, #070d19 100%);
+      border: 1px solid #1e3a5f;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(56, 189, 248, 0.08);
+      border-radius: 0.75rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px #38bdf8; }
+      50% { opacity: 0.45; box-shadow: 0 0 2px #38bdf8; }
+    }
+    .led-pulse {
+      animation: pulseDot 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Top Header / Lab Bench Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="2 12 6 12 9 4 13 20 16 12 22 12"></polyline>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100 truncate">
+              ECE Formula Lab <span class="text-sky-400">&amp; Mnemonic Simulator</span>
+            </h1>
+            <span class="hidden sm:inline-block w-2 h-2 rounded-full bg-sky-400 led-pulse"></span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Interactive Oscilloscope Bench · Visual Intuition · Active Recall</p>
+        </div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="relative flex-1 min-w-[200px] max-w-md order-3 lg:order-2">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Search formula, symbol (β, δ, Z₀, ω), or trick (Nyquist, ELI)..."
+          class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-lg bg-slate-900/90 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/50 transition"
+        />
+        <button id="clearSearchBtn" type="button" title="Clear search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 text-xs px-1">
+          ✕
+        </button>
+      </div>
+
+      <!-- Right Controls: Telemetry & Test My Memory -->
+      <div class="flex items-center gap-2 sm:gap-3 order-2 lg:order-3">
+        <!-- Streak Badge -->
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono-num" title="Active Recall Streak">
+          <span class="text-amber-400">🔥</span>
+          <span id="streakDisplay" class="text-amber-300 font-semibold">0</span>
+        </div>
+
+        <!-- Mastery Counter -->
+        <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono-num" title="Formulas Mastered">
+          <span class="text-emerald-400">✓</span>
+          <span id="masteryDisplay" class="text-emerald-300 font-semibold">0/41</span>
+        </div>
+
+        <!-- Test My Memory Toggle -->
+        <button
+          id="flashSimToggleBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer bg-amber-500/15 border-amber-400/50 text-amber-300 hover:bg-amber-500/25"
+        >
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span id="flashSimToggleLabel">Test My Memory</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-4 flex flex-col lg:flex-row gap-5">
+    <!-- Left Sidebar (Desktop) / Horizontal Tabs (Mobile) -->
+    <aside class="lg:w-64 xl:w-72 shrink-0">
+      <div class="lg:sticky lg:top-20 space-y-4">
+        <!-- Subject Nav -->
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+          <div class="flex items-center justify-between px-2 pb-2 mb-1 border-b border-slate-800/80">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">ECE Subjects</span>
+            <span id="totalCountBadge" class="text-[11px] font-mono-num text-sky-400">41 sims</span>
+          </div>
+          <nav id="subjectNav" class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0"></nav>
+        </div>
+
+        <!-- Mastery Filter & Progress Card -->
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5 hidden lg:block space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-300">Mastery Progress</span>
+            <span id="masteryPctText" class="text-xs font-mono-num text-emerald-400">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="masteryProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 pt-1" id="masteryFilterGroup">
+            <button data-filter="all" type="button" class="filter-pill px-2 py-1.5 rounded-md text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/40">All</button>
+            <button data-filter="unmastered" type="button" class="filter-pill px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800/70 text-slate-400 border border-slate-700 hover:text-slate-200">To Learn</button>
+            <button data-filter="mastered" type="button" class="filter-pill px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800/70 text-slate-400 border border-slate-700 hover:text-slate-200">Mastered</button>
+          </div>
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Best Streak: <strong id="bestStreakDisplay" class="font-mono-num text-amber-300">0</strong></span>
+            <button id="openResetModalBtn" type="button" class="text-slate-500 hover:text-rose-400 underline underline-offset-2 transition">Reset</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 min-w-0">
+      <!-- LAB MODE VIEW -->
+      <section id="labModeSection" class="space-y-4">
+        <!-- Context Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+          <div>
+            <h2 id="activeSubjectHeading" class="text-lg sm:text-xl font-bold text-slate-100">All ECE Subjects</h2>
+            <p id="activeSubjectSubtitle" class="text-xs sm:text-sm text-slate-400">Drag any slider to watch the oscilloscope waveform and physical intuition respond in real time.</p>
+          </div>
+          <!-- Mobile filter pills -->
+          <div class="flex lg:hidden items-center gap-1.5" id="mobileMasteryFilterGroup">
+            <button data-filter="all" type="button" class="filter-pill px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/40">All</button>
+            <button data-filter="unmastered" type="button" class="filter-pill px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">To Learn</button>
+            <button data-filter="mastered" type="button" class="filter-pill px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">Mastered</button>
+          </div>
+        </div>
+
+        <!-- Formula Cards Grid -->
+        <div id="formulaGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-5"></div>
+
+        <!-- Empty Search State -->
+        <div id="emptyState" class="hidden rounded-xl border border-slate-800 bg-slate-900/70 p-10 text-center space-y-3">
+          <div class="text-3xl">📡</div>
+          <h3 class="text-base font-semibold text-slate-200">No matching ECE formulas found</h3>
+          <p class="text-xs text-slate-400 max-w-md mx-auto">Try searching for another symbol or keyword like <span class="font-mono-num text-sky-300">β</span>, <span class="font-mono-num text-sky-300">Nyquist</span>, <span class="font-mono-num text-sky-300">MOSFET</span>, <span class="font-mono-num text-sky-300">VSWR</span>, or <span class="font-mono-num text-sky-300">De Morgan</span>.</p>
+          <button id="resetFiltersBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 hover:bg-sky-500/30 transition">
+            Show All Formulas
+          </button>
+        </div>
+      </section>
+
+      <!-- FLASH-SIM ACTIVE RECALL QUIZ VIEW -->
+      <section id="flashSimSection" class="hidden space-y-4">
+        <div class="rounded-2xl bg-slate-900/90 border border-amber-500/30 p-4 sm:p-6 shadow-xl space-y-5">
+          <!-- Flash-Sim Header -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40">Flash-Sim Mode</span>
+                <span id="quizSubjectBadge" class="text-xs text-slate-400 font-medium">All Subjects</span>
+              </div>
+              <h2 class="text-lg sm:text-xl font-bold text-slate-100 mt-1">Active Recall Oscilloscope Challenge</h2>
+            </div>
+
+            <!-- Challenge Sub-mode Switcher -->
+            <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
+              <button id="quizModeMatchBtn" type="button" class="px-3 py-1.5 rounded-md text-xs font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-400/40">
+                1. Identify Formula
+              </button>
+              <button id="quizModeTuneBtn" type="button" class="px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent">
+                2. Hit Target Output
+              </button>
+            </div>
+          </div>
+
+          <!-- Quiz Body -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Left: Live Hidden-Formula Scope & Sliders -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="scope-screen p-2">
+                <div class="flex items-center justify-between px-2 pb-1.5 text-[11px] font-mono-num text-slate-400">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="quizScopeTag">CH1 · UNKNOWN SYSTEM</span>
+                  </span>
+                  <span id="quizOutputReadout" class="text-sky-300 font-semibold">---</span>
+                </div>
+                <div class="relative w-full h-56 sm:h-64">
+                  <canvas id="quizCanvas" class="w-full h-full block rounded-lg"></canvas>
+                </div>
+              </div>
+
+              <!-- Interactive Sliders inside Quiz -->
+              <div id="quizSlidersContainer" class="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 space-y-3"></div>
+            </div>
+
+            <!-- Right: Prompt, Choices or Target Lock, Hint & Feedback -->
+            <div class="lg:col-span-5 space-y-4">
+              <!-- Target Banner (for Mode 2) -->
+              <div id="quizTargetBox" class="hidden rounded-xl bg-amber-500/10 border border-amber-400/40 p-4 space-y-2">
+                <div class="text-xs uppercase tracking-wider font-semibold text-amber-300">Calibration Target</div>
+                <p id="quizTargetPrompt" class="text-sm text-slate-200"></p>
+                <div class="flex items-baseline justify-between pt-1">
+                  <span class="text-xs text-slate-400">Target Output:</span>
+                  <span id="quizTargetValue" class="text-xl font-bold font-mono-num text-amber-300">---</span>
+                </div>
+                <div class="flex items-baseline justify-between">
+                  <span class="text-xs text-slate-400">Your Current Output:</span>
+                  <span id="quizCurrentValue" class="text-base font-bold font-mono-num text-sky-300">---</span>
+                </div>
+                <button id="quizCheckTargetBtn" type="button" class="w-full mt-2 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+                  Lock In &amp; Verify (±5% Tolerance)
+                </button>
+              </div>
+
+              <!-- 4-Choice Formula Picker (for Mode 1) -->
+              <div id="quizChoicesBox" class="space-y-2.5">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Drag the sliders to observe the response, then pick the governing formula:
+                </div>
+                <div id="quizChoicesList" class="space-y-2"></div>
+              </div>
+
+              <!-- Hint Button & Box -->
+              <div class="space-y-2">
+                <button id="quizHintBtn" type="button" class="w-full py-2 px-3 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-amber-300 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                  <span>💡</span>
+                  <span>Reveal Memory Hack Hint</span>
+                </button>
+                <div id="quizHintBox" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-100 leading-relaxed"></div>
+              </div>
+
+              <!-- Result Feedback Box -->
+              <div id="quizFeedbackBox" class="hidden rounded-xl p-4 space-y-3 border">
+                <div id="quizFeedbackTitle" class="font-bold text-sm"></div>
+                <div id="quizFeedbackMath" class="py-2 px-3 rounded-lg bg-slate-950/70 border border-slate-800 overflow-x-auto"></div>
+                <p id="quizFeedbackExplain" class="text-xs text-slate-300 leading-relaxed"></p>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <label class="inline-flex items-center gap-2 text-xs text-emerald-300 cursor-pointer select-none">
+                    <input id="quizMasteredCheckbox" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+                    <span>Mark as Mastered</span>
+                  </label>
+                  <button id="quizNextBtn" type="button" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+                    Next Challenge →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- In-page Reset Confirmation Modal -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-100">Reset Lab Progress?</h3>
+      <p class="text-xs text-slate-400 leading-relaxed">This clears all "Mark as Mastered" checkboxes and resets your Flash-Sim streak counters saved in this browser.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelResetBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Cancel</button>
+        <button id="confirmResetBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-500 text-white hover:bg-rose-400 transition">Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 px-3.5 py-2 rounded-lg bg-slate-900 border border-sky-500/50 text-xs font-medium text-sky-200 shadow-lg"></div>
+
+  <script>
+    // =========================================================================
+    // 1. SUBJECTS & FORMULA DATABASE (23 High-Yield ECE Interactive Simulators)
+    // =========================================================================
+    const SUBJECTS = [
+      { id: 'all', name: 'All ECE Subjects', short: 'All', icon: '⚡', desc: 'Complete 41-formula interactive oscilloscope bench spanning all 8 core ECE engineering domains.' },
+      { id: 'network', name: 'Network Theory & Circuits', short: 'Networks', icon: '🔌', desc: "Ohm's Law, Dividers, RLC Resonance & Q-Factor, RC Transients, and Maximum Power Transfer." },
+      { id: 'edc', name: 'Electronic Devices (EDC)', short: 'EDC', icon: '🔺', desc: 'PN Junction Depletion, Shockley Diode, BJT Regions, MOSFET Saturation, and Transconductance gm.' },
+      { id: 'analog', name: 'Analog & Op-Amps', short: 'Analog', icon: '🎛️', desc: 'Op-Amp Gain, Slew Rate & GBW, Negative Feedback Bandwidth, and Full-Wave Rectifier Ripple.' },
+      { id: 'digital', name: 'Digital & VLSI', short: 'Digital', icon: '🔢', desc: "De Morgan's Laws, Binary/Hex, Setup/Hold Timing, ADC Quantization SQNR, and CMOS Power." },
+      { id: 'signals', name: 'Signals & Systems', short: 'Signals', icon: '〰️', desc: 'Fourier Scaling, Nyquist Sampling & Aliasing, Linear Convolution, and Laplace s-Plane Stability.' },
+      { id: 'control', name: 'Control Systems', short: 'Control', icon: '🎯', desc: '2nd-Order Step Response (ζ, ωn), Steady-State Error, Bode Gain/Phase Margins, and Root Locus.' },
+      { id: 'comms', name: 'Communication Systems', short: 'Comms', icon: '📡', desc: "AM Power, FM Carson's Rule, Shannon Capacity, Friis Path Loss, Noise Figure, and BPSK/BFSK BER." },
+      { id: 'emft', name: 'Electromagnetics (EMFT)', short: 'EMFT', icon: '🧲', desc: 'Characteristic Impedance Z₀, Skin Depth δ, VSWR, Maxwell Waves, λ/4 Matcher, and Waveguide Cutoff.' }
+    ];
+
+    // Helper for crisp HTML math fragments
+    const frac = (n, d) => `<span class="math-frac"><span>${n}</span><span>${d}</span></span>`;
+    const sqrt = (b) => `<span class="math-sqrt"><span class="math-sqrt-rad">√</span><span class="math-sqrt-body">${b}</span></span>`;
+    const v = (s) => `<span class="var">${s}</span>`;
+    const op = (s) => `<span class="op">${s}</span>`;
+    const num = (s) => `<span class="num">${s}</span>`;
+
+    const FORMULAS = [
+      // ===================== 1. NETWORK THEORY & CIRCUITS =====================
+      {
+        id: 'ohms-law',
+        subject: 'network',
+        title: "Ohm's Law & Power Dissipation",
+        keywords: 'ohm voltage current resistance power V I R P linear resistor',
+        mathHtml: `${v('V')} ${op('=')} ${v('I')} ${op('·')} ${v('R')} &nbsp; ${op('|')} &nbsp; ${v('P')} ${op('=')} ${frac(`${v('V')}<sup>2</sup>`, v('R'))}`,
+        sliders: [
+          { key: 'V', label: 'Voltage V', min: 1, max: 24, step: 0.5, value: 12, unit: 'V' },
+          { key: 'R', label: 'Resistance R', min: 10, max: 1000, step: 10, value: 240, unit: 'Ω' }
+        ],
+        compute(p) {
+          const I_mA = (p.V / p.R) * 1000;
+          const P_mW = (p.V * p.V / p.R) * 1000;
+          return {
+            primaryVal: I_mA,
+            primaryText: `I = ${I_mA.toFixed(1)} mA`,
+            secondaryText: `P = ${P_mW.toFixed(0)} mW`,
+            targetUnit: 'mA',
+            targetLabel: 'Current I'
+          };
+        },
+        mnemonic: 'Cover the letter you want in the V-I-R triangle ("Vultures In Rocks": V on top, I and R below).',
+        unitCheck: 'Volts / Ohms = Amperes; Volts × Amperes = Watts (J/s).',
+        intuition: 'As R → 0 (short circuit), current I → ∞ and power spikes dangerously; as R → ∞ (open circuit), I → 0.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 44, r: 18, t: 20, b: 28 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxV = 24;
+          const maxI = Math.max(250, Math.ceil(((maxV / p.R) * 1000) / 100) * 100);
+          drawAxes(ctx, pad, pw, ph, 'V (V)', `I (0..${maxI}mA)`);
+
+          // Draw I-V line for current R
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let vx = 0; vx <= maxV; vx += 0.5) {
+            const imA = Math.min(maxI, (vx / p.R) * 1000);
+            const x = pad.l + (vx / maxV) * pw;
+            const y = pad.t + ph - (imA / maxI) * ph;
+            vx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Target line if in quiz mode
+          if (targetVal != null && targetVal <= maxI) {
+            const ty = pad.t + ph - (targetVal / maxI) * ph;
+            drawTargetLine(ctx, pad.l, ty, pad.l + pw, `Target: ${targetVal.toFixed(1)} mA`);
+          }
+
+          // Operating point
+          const px = pad.l + (p.V / maxV) * pw;
+          const py = pad.t + ph - (Math.min(maxI, res.primaryVal) / maxI) * ph;
+          drawGlowDot(ctx, px, py, '#f59e0b');
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '11px monospace';
+          ctx.fillText(`Slope = 1/R = ${(1000 / p.R).toFixed(2)} mS`, pad.l + 8, pad.t + 14);
+        }
+      },
+      {
+        id: 'voltage-divider',
+        subject: 'network',
+        title: 'Voltage Divider Rule',
+        keywords: 'voltage divider Vout Vin R1 R2 series selfish resistor',
+        mathHtml: `${v('V')}<sub>out</sub> ${op('=')} ${v('V')}<sub>in</sub> ${op('·')} ${frac(`${v('R')}<sub>2</sub>`, `${v('R')}<sub>1</sub> ${op('+')} ${v('R')}<sub>2</sub>`)}`,
+        sliders: [
+          { key: 'Vin', label: 'Input V_in', min: 1, max: 24, step: 0.5, value: 12, unit: 'V' },
+          { key: 'R1', label: 'Top R₁', min: 1, max: 100, step: 1, value: 10, unit: 'kΩ' },
+          { key: 'R2', label: 'Bottom R₂', min: 1, max: 100, step: 1, value: 30, unit: 'kΩ' }
+        ],
+        compute(p) {
+          const vout = p.Vin * (p.R2 / (p.R1 + p.R2));
+          const ratio = (p.R2 / (p.R1 + p.R2)) * 100;
+          return {
+            primaryVal: vout,
+            primaryText: `Vout = ${vout.toFixed(2)} V`,
+            secondaryText: `Ratio = ${ratio.toFixed(1)}%`,
+            targetUnit: 'V',
+            targetLabel: 'Vout'
+          };
+        },
+        mnemonic: '"Voltage is selfish; it takes its OWN resistor on top." (Want voltage across R₂? Put R₂ in the numerator.)',
+        unitCheck: 'kΩ / kΩ cancels out (dimensionless ratio), leaving Volts × 1 = Volts.',
+        intuition: 'If R₂ ≫ R₁, almost all Vin drops across R₂ (Vout → Vin). If R₂ → 0 (short), Vout → 0 V.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const ratio = p.R2 / (p.R1 + p.R2);
+          // Left: Series resistor ladder diagram (proportional to height)
+          const cx = w * 0.28;
+          const r1Top = h * 0.18, r1Bot = h * 0.43;
+          const r2Top = h * 0.58, r2Bot = h * 0.84;
+          const midTap = (r1Bot + r2Top) / 2;
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, h * 0.11); ctx.lineTo(cx, r1Top);
+          ctx.moveTo(cx, r1Bot); ctx.lineTo(cx, r2Top);
+          ctx.moveTo(cx, r2Bot); ctx.lineTo(cx, h * 0.94);
+          ctx.stroke();
+
+          // R1 box
+          ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#94a3b8';
+          ctx.fillRect(cx - 24, r1Top, 48, r1Bot - r1Top); ctx.strokeRect(cx - 24, r1Top, 48, r1Bot - r1Top);
+          ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`R₁`, cx - 7, r1Top + 15);
+          ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+          ctx.fillText(`${p.R1}k`, cx - 11, r1Top + 30);
+
+          // R2 box (highlighted cyan)
+          ctx.fillStyle = 'rgba(56,189,248,0.14)'; ctx.strokeStyle = '#38bdf8';
+          ctx.fillRect(cx - 24, r2Top, 48, r2Bot - r2Top); ctx.strokeRect(cx - 24, r2Top, 48, r2Bot - r2Top);
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`R₂`, cx - 7, r2Top + 15);
+          ctx.fillStyle = '#bae6fd'; ctx.font = '10px monospace';
+          ctx.fillText(`${p.R2}k`, cx - 11, r2Top + 30);
+
+          // Vout tap
+          ctx.strokeStyle = '#38bdf8';
+          ctx.beginPath(); ctx.moveTo(cx, midTap); ctx.lineTo(cx + 52, midTap); ctx.stroke();
+          drawGlowDot(ctx, cx + 52, midTap, '#38bdf8');
+          ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`Vout`, cx + 59, midTap + 4);
+
+          // Vin label
+          ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`Vin = ${p.Vin}V`, cx - 32, 14);
+
+          // Right: Stacked Voltage Drop Bar
+          const bx = w * 0.62, bw = Math.min(84, w * 0.24), by = 24, bh = h - 48;
+          const v2H = bh * ratio;
+          const v1H = bh - v2H;
+
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+          ctx.fillRect(bx, by, bw, v1H);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.strokeRect(bx, by, bw, v1H);
+
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+          ctx.fillRect(bx, by + v1H, bw, v2H);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.strokeRect(bx, by + v1H, bw, v2H);
+
+          ctx.fillStyle = '#fcd34d'; ctx.font = '10px monospace';
+          if (v1H > 16) ctx.fillText(`V₁ ${(p.Vin - res.primaryVal).toFixed(1)}V`, bx + 6, by + v1H / 2 + 4);
+          ctx.fillStyle = '#7dd3fc';
+          if (v2H > 16) ctx.fillText(`V₂ ${res.primaryVal.toFixed(1)}V`, bx + 6, by + v1H + v2H / 2 + 4);
+
+          if (targetVal != null && p.Vin > 0) {
+            const tr = Math.min(1, Math.max(0, targetVal / p.Vin));
+            const ty = by + bh * (1 - tr);
+            drawTargetLine(ctx, bx - 10, ty, bx + bw + 10, `Target ${targetVal.toFixed(2)}V`);
+          }
+        }
+      },
+      {
+        id: 'current-divider',
+        subject: 'network',
+        title: 'Current Divider Rule (2 Branches)',
+        keywords: 'current divider I1 I2 Itotal R1 R2 parallel lazy opposite',
+        mathHtml: `${v('I')}<sub>1</sub> ${op('=')} ${v('I')}<sub>total</sub> ${op('·')} ${frac(`${v('R')}<sub>2</sub>`, `${v('R')}<sub>1</sub> ${op('+')} ${v('R')}<sub>2</sub>`)}`,
+        sliders: [
+          { key: 'It', label: 'Total I_total', min: 10, max: 100, step: 2, value: 60, unit: 'mA' },
+          { key: 'R1', label: 'Branch R₁', min: 10, max: 200, step: 5, value: 40, unit: 'Ω' },
+          { key: 'R2', label: 'Opposite R₂', min: 10, max: 200, step: 5, value: 120, unit: 'Ω' }
+        ],
+        compute(p) {
+          const i1 = p.It * (p.R2 / (p.R1 + p.R2));
+          const i2 = p.It - i1;
+          return {
+            primaryVal: i1,
+            primaryText: `I₁ = ${i1.toFixed(1)} mA`,
+            secondaryText: `I₂ = ${i2.toFixed(1)} mA`,
+            targetUnit: 'mA',
+            targetLabel: 'Branch Current I₁'
+          };
+        },
+        mnemonic: '"Current is lazy; it goes through the OTHER (opposite) resistor." (To find I₁, put R₂ on top.)',
+        unitCheck: 'Ω / Ω cancels, leaving mA × 1 = mA. Sanity check: I₁ + I₂ always equals I_total.',
+        intuition: 'If R₁ → 0 (short), R₁ steals 100% of current (I₁ → I_total). If R₁ → ∞ (open), I₁ → 0.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const i1Frac = p.R2 / (p.R1 + p.R2);
+          const i2Frac = 1 - i1Frac;
+          const midY = h * 0.5;
+
+          // Incoming trunk
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(16, midY); ctx.lineTo(w * 0.26, midY); ctx.stroke();
+          ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`It = ${p.It}mA`, 14, midY - 12);
+
+          // Upper branch (I1 through R1)
+          const b1Y = h * 0.28, b2Y = h * 0.72;
+          const lw1 = Math.max(1.5, i1Frac * 9);
+          const lw2 = Math.max(1.5, i2Frac * 9);
+
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = lw1;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.26, midY); ctx.lineTo(w * 0.34, b1Y); ctx.lineTo(w * 0.78, b1Y); ctx.lineTo(w * 0.86, midY);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = lw2;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.26, midY); ctx.lineTo(w * 0.34, b2Y); ctx.lineTo(w * 0.78, b2Y); ctx.lineTo(w * 0.86, midY);
+          ctx.stroke();
+
+          // Resistor boxes
+          const rx = w * 0.48, rw = 64, rh = 26;
+          ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8;
+          ctx.fillRect(rx, b1Y - rh / 2, rw, rh); ctx.strokeRect(rx, b1Y - rh / 2, rw, rh);
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`R₁=${p.R1}Ω`, rx + 6, b1Y + 4);
+
+          ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 1.8;
+          ctx.fillRect(rx, b2Y - rh / 2, rw, rh); ctx.strokeRect(rx, b2Y - rh / 2, rw, rh);
+          ctx.fillStyle = '#c4b5fd'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`R₂=${p.R2}Ω`, rx + 6, b2Y + 4);
+
+          // Labels
+          ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 12px monospace';
+          ctx.fillText(`I₁ = ${res.primaryVal.toFixed(1)} mA (${(i1Frac * 100).toFixed(0)}%)`, w * 0.35, b1Y - 20);
+          ctx.fillStyle = '#c4b5fd';
+          ctx.fillText(`I₂ = ${(p.It - res.primaryVal).toFixed(1)} mA (${(i2Frac * 100).toFixed(0)}%)`, w * 0.35, b2Y + 28);
+
+          if (targetVal != null) {
+            ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 11px monospace';
+            ctx.fillText(`🎯 Target I₁ = ${targetVal.toFixed(1)} mA`, 14, 20);
+          }
+        }
+      },
+      {
+        id: 'rlc-resonance',
+        subject: 'network',
+        title: 'Series RLC Resonance & ELI the ICE Man',
+        keywords: 'resonance RLC frequency L C inductor capacitor ELI ICE phase lead lag',
+        mathHtml: `${v('f')}<sub>0</sub> ${op('=')} ${frac(num('1'), `${num('2')}π${sqrt(`${v('L')}${v('C')}`)}`)} &nbsp; ${op('|')} &nbsp; ${v('X')}<sub>L</sub>${op('=')}${v('X')}<sub>C</sub>`,
+        sliders: [
+          { key: 'L', label: 'Inductance L', min: 1, max: 100, step: 1, value: 25, unit: 'mH' },
+          { key: 'C', label: 'Capacitance C', min: 1, max: 100, step: 1, value: 40, unit: 'µF' },
+          { key: 'f', label: 'Drive Freq f', min: 20, max: 400, step: 5, value: 160, unit: 'Hz' }
+        ],
+        compute(p) {
+          const Lh = p.L * 1e-3, Cf = p.C * 1e-6;
+          const f0 = 1 / (2 * Math.PI * Math.sqrt(Lh * Cf));
+          const XL = 2 * Math.PI * p.f * Lh;
+          const XC = 1 / (2 * Math.PI * p.f * Cf);
+          const mode = Math.abs(XL - XC) < 1.5 ? 'RESONANT (0°)' : (XL > XC ? 'INDUCTIVE (ELI: V leads I)' : 'CAPACITIVE (ICE: I leads V)');
+          return {
+            primaryVal: f0,
+            primaryText: `f₀ = ${f0.toFixed(1)} Hz`,
+            secondaryText: mode,
+            targetUnit: 'Hz',
+            targetLabel: 'Resonant Freq f₀'
+          };
+        },
+        mnemonic: '"ELI the ICE man" — In an L (inductor), Voltage (E) leads Current (I). In a C (capacitor), Current (I) leads Voltage (E). At resonance f₀, they cancel out!',
+        unitCheck: '√(Henry · Farad) = √((V·s/A)·(A·s/V)) = seconds → 1/s = Hz.',
+        intuition: 'Bigger L or C makes the tank circuit "heavier", lowering resonant frequency f₀. Above f₀, XL > XC (inductive); below f₀, XC > XL (capacitive).',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 40, r: 16, t: 22, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxF = 400;
+          drawAxes(ctx, pad, pw, ph, 'Freq (Hz)', '|I|');
+
+          const Lh = p.L * 1e-3, Cf = p.C * 1e-6, R = 12;
+          // Draw resonance current curve
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let fx = 10; fx <= maxF; fx += 2) {
+            const xl = 2 * Math.PI * fx * Lh;
+            const xc = 1 / (2 * Math.PI * fx * Cf);
+            const mag = R / Math.sqrt(R * R + (xl - xc) * (xl - xc));
+            const x = pad.l + (fx / maxF) * pw;
+            const y = pad.t + ph - mag * ph * 0.92;
+            fx === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Mark resonant peak f0
+          if (res.primaryVal <= maxF) {
+            const x0 = pad.l + (res.primaryVal / maxF) * pw;
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(x0, pad.t); ctx.lineTo(x0, pad.t + ph); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#34d399'; ctx.font = 'bold 10px monospace';
+            ctx.fillText(`f₀=${res.primaryVal.toFixed(0)}Hz`, Math.min(w - 75, x0 + 4), pad.t + 12);
+          }
+
+          // Mark drive frequency f
+          const xlD = 2 * Math.PI * p.f * Lh, xcD = 1 / (2 * Math.PI * p.f * Cf);
+          const magD = R / Math.sqrt(R * R + (xlD - xcD) * (xlD - xcD));
+          const xd = pad.l + (p.f / maxF) * pw;
+          const yd = pad.t + ph - magD * ph * 0.92;
+          drawGlowDot(ctx, xd, yd, '#f59e0b');
+
+          if (targetVal != null && targetVal <= maxF) {
+            const tx = pad.l + (targetVal / maxF) * pw;
+            ctx.setLineDash([5, 4]); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(tx, pad.t); ctx.lineTo(tx, pad.t + ph); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+      },
+      {
+        id: 'rc-time-constant',
+        subject: 'network',
+        title: 'RC Time Constant & Capacitor Charging',
+        keywords: 'RC RL time constant tau exponential charging capacitor 63.2% 5tau',
+        mathHtml: `${v('τ')} ${op('=')} ${v('R')}${v('C')} &nbsp; ${op('|')} &nbsp; ${v('V')}<sub>C</sub>(${v('t')}) ${op('=')} ${v('V')}<sub>0</sub>(1 ${op('−')} ${v('e')}<sup>−t/τ</sup>)`,
+        sliders: [
+          { key: 'R', label: 'Resistance R', min: 1, max: 50, step: 1, value: 20, unit: 'kΩ' },
+          { key: 'C', label: 'Capacitance C', min: 1, max: 50, step: 1, value: 25, unit: 'µF' },
+          { key: 'V0', label: 'Supply V₀', min: 2, max: 20, step: 1, value: 10, unit: 'V' }
+        ],
+        compute(p) {
+          const tauMs = p.R * p.C * 1e-3 * 1000; // kΩ * µF = ms
+          return {
+            primaryVal: tauMs,
+            primaryText: `τ = ${tauMs.toFixed(0)} ms`,
+            secondaryText: `5τ = ${(tauMs * 5).toFixed(0)} ms (99.3%)`,
+            targetUnit: 'ms',
+            targetLabel: 'Time Constant τ'
+          };
+        },
+        mnemonic: '"1-Tau hits 63% (1 − 1/e), 5-Tau is Done (99.3%)." Think of filling a bucket (C) through a narrow hose (R).',
+        unitCheck: '1 kΩ × 1 µF = 10³ Ω × 10⁻⁶ F = 10⁻³ s = 1 ms (huge exam shortcut!).',
+        intuition: 'Larger R restricts current flow and larger C stores more charge — both slow charging down linearly.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 40, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxT = 5000; // 5000 ms window (always captures 1τ up to 2500 ms)
+          drawAxes(ctx, pad, pw, ph, 'Time (ms)', 'Vc (V)');
+
+          const tau = Math.max(1, res.primaryVal);
+          // Supply V0 dashed ceiling
+          const v0y = pad.t + ph * (1 - p.V0 / 20);
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(pad.l, v0y); ctx.lineTo(pad.l + pw, v0y); ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Charging curve
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i <= 120; i++) {
+            const t = (i / 120) * maxT;
+            const vc = p.V0 * (1 - Math.exp(-t / tau));
+            const x = pad.l + (t / maxT) * pw;
+            const y = pad.t + ph * (1 - vc / 20);
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // 1*tau marker
+          if (tau <= maxT) {
+            const x1 = pad.l + (tau / maxT) * pw;
+            const y1 = pad.t + ph * (1 - (p.V0 * 0.6321) / 20);
+            ctx.setLineDash([3, 3]); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.moveTo(x1, pad.t + ph); ctx.lineTo(x1, y1); ctx.stroke();
+            ctx.setLineDash([]);
+            drawGlowDot(ctx, x1, y1, '#f59e0b');
+            ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 10px monospace';
+            ctx.fillText(`1τ (${(p.V0 * 0.632).toFixed(1)}V)`, Math.min(w - 86, x1 + 5), y1 + 12);
+          }
+
+          if (targetVal != null && targetVal <= maxT) {
+            const tx = pad.l + (targetVal / maxT) * pw;
+            ctx.setLineDash([5, 3]); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(tx, pad.t); ctx.lineTo(tx, pad.t + ph); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+      },
+
+      // ===================== 2. ELECTRONIC DEVICES & ANALOG =====================
+      {
+        id: 'diode-shockley',
+        subject: 'edc',
+        title: 'Diode Shockley Equation',
+        keywords: 'diode shockley PN junction exponential current thermal voltage VT ideality',
+        mathHtml: `${v('I')}<sub>D</sub> ${op('=')} ${v('I')}<sub>S</sub> ( ${v('e')}<sup>${v('V')}<sub>D</sub> / (${v('n')}${v('V')}<sub>T</sub>)</sup> ${op('−')} ${num('1')} )`,
+        sliders: [
+          { key: 'Vd', label: 'Forward V_D', min: 0.2, max: 0.80, step: 0.01, value: 0.68, unit: 'V' },
+          { key: 'n', label: 'Ideality n', min: 1.0, max: 2.0, step: 0.1, value: 1.5, unit: '' },
+          { key: 'T', label: 'Temp T', min: 250, max: 380, step: 5, value: 300, unit: 'K' }
+        ],
+        compute(p) {
+          const VT = (1.380649e-23 * p.T) / 1.6021766e-19; // ~25.85 mV at 300K
+          const Is = 1e-9 * Math.pow(2, (p.T - 300) / 10); // Is doubles every +10 K
+          const id_mA = Math.min(500, Is * (Math.exp(p.Vd / (p.n * VT)) - 1) * 1000);
+          return {
+            primaryVal: id_mA,
+            primaryText: `I_D = ${id_mA < 0.01 ? id_mA.toExponential(1) : id_mA.toFixed(2)} mA`,
+            secondaryText: `V_T = ${(VT * 1000).toFixed(1)} mV`,
+            targetUnit: 'mA',
+            targetLabel: 'Diode Current I_D'
+          };
+        },
+        mnemonic: '"Is e^(Vd / nVt) minus 1" — Every +60 mV (at n=1, 300K) multiplies diode current by 10× (the 60 mV/decade rule).',
+        unitCheck: 'V_D and V_T are both in Volts, so the exponent is dimensionless; I_S sets the current unit (A).',
+        intuition: 'For V_D < 0 (reverse bias), the exponential vanishes and I_D ≈ −I_S (tiny leakage). Above ~0.7 V, current shoots up like a wall.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 42, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const VT = (1.380649e-23 * p.T) / 1.6021766e-19;
+          const Is = 1e-9 * Math.pow(2, (p.T - 300) / 10), maxV = 0.85, maxI = 120;
+          drawAxes(ctx, pad, pw, ph, 'Vd (V)', 'Id (mA)');
+
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i <= 100; i++) {
+            const vx = (i / 100) * maxV;
+            const imA = Math.min(maxI, Is * (Math.exp(vx / (p.n * VT)) - 1) * 1000);
+            const x = pad.l + (vx / maxV) * pw;
+            const y = pad.t + ph - (imA / maxI) * ph;
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          const px = pad.l + (p.Vd / maxV) * pw;
+          const py = pad.t + ph - (Math.min(maxI, res.primaryVal) / maxI) * ph;
+          drawGlowDot(ctx, px, py, '#f59e0b');
+
+          if (targetVal != null && targetVal <= maxI) {
+            const ty = pad.t + ph - (targetVal / maxI) * ph;
+            drawTargetLine(ctx, pad.l, ty, pad.l + pw, `Target ${targetVal.toFixed(1)} mA`);
+          }
+        }
+      },
+      {
+        id: 'bjt-currents',
+        subject: 'edc',
+        title: 'BJT Currents & Operating Regions',
+        keywords: 'BJT transistor beta alpha IC IB IE cutoff saturation active amplification β α',
+        mathHtml: `${v('I')}<sub>C</sub> ${op('=')} ${v('β')}${v('I')}<sub>B</sub> &nbsp; ${op('|')} &nbsp; ${v('I')}<sub>E</sub> ${op('=')} (${v('β')}${op('+')}${num('1')})${v('I')}<sub>B</sub>`,
+        sliders: [
+          { key: 'Ib', label: 'Base I_B', min: 0, max: 150, step: 5, value: 50, unit: 'µA' },
+          { key: 'beta', label: 'Gain β (h_FE)', min: 20, max: 250, step: 5, value: 100, unit: '' },
+          { key: 'Vce', label: 'Collector V_CE', min: 0.0, max: 10, step: 0.2, value: 5.0, unit: 'V' }
+        ],
+        compute(p) {
+          let region = 'ACTIVE (For Real Amp)';
+          let ic_mA = (p.beta * p.Ib) / 1000;
+          if (p.Ib === 0) {
+            region = 'CUTOFF (Closed/OFF)';
+            ic_mA = 0;
+          } else if (p.Vce < 0.3) {
+            region = 'SATURATION (Short/ON)';
+            ic_mA = ic_mA * (p.Vce / 0.3);
+          }
+          const alpha = p.beta / (p.beta + 1);
+          return {
+            primaryVal: ic_mA,
+            primaryText: `I_C = ${ic_mA.toFixed(2)} mA`,
+            secondaryText: `${region} · α=${alpha.toFixed(3)}`,
+            targetUnit: 'mA',
+            targetLabel: 'Collector Current I_C'
+          };
+        },
+        mnemonic: 'Cutoff = Closed/OFF (both Reverse). Saturation = Short/ON (both Forward). Active = Forward-Reverse = "For Real" amplification!',
+        unitCheck: 'β is dimensionless (A/A), so β × µA gives µA (÷1000 for mA). α = β/(β+1) is always slightly < 1.',
+        intuition: 'Tiny base current I_B acts like a valve controlling a β-times larger river I_C — as long as V_CE stays above ~0.2–0.3 V.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 42, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxV = 10, maxI = 40; // mA
+          drawAxes(ctx, pad, pw, ph, 'Vce (V)', 'Ic (mA)');
+
+          // Saturation zone shading
+          const satW = (0.4 / maxV) * pw;
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+          ctx.fillRect(pad.l, pad.t, satW, ph);
+          ctx.fillStyle = '#f59e0b'; ctx.font = '9px monospace';
+          ctx.fillText('SAT', pad.l + 2, pad.t + 11);
+
+          // Family of curves
+          [25, 50, 100, 150].forEach(ibVal => {
+            const icFlat = (p.beta * ibVal) / 1000;
+            const isSel = Math.abs(ibVal - p.Ib) < 6;
+            ctx.strokeStyle = isSel ? '#38bdf8' : 'rgba(148,163,184,0.35)';
+            ctx.lineWidth = isSel ? 2.4 : 1.2;
+            ctx.beginPath();
+            for (let vx = 0; vx <= maxV; vx += 0.2) {
+              const cur = Math.min(maxI, icFlat * (1 - Math.exp(-vx / 0.15)) * (1 + vx * 0.01));
+              const x = pad.l + (vx / maxV) * pw;
+              const y = pad.t + ph - (cur / maxI) * ph;
+              vx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          });
+
+          // Q-point
+          const qx = pad.l + (p.Vce / maxV) * pw;
+          const qy = pad.t + ph - (Math.min(maxI, res.primaryVal) / maxI) * ph;
+          drawGlowDot(ctx, qx, qy, '#f59e0b');
+
+          if (targetVal != null && targetVal <= maxI) {
+            const ty = pad.t + ph - (targetVal / maxI) * ph;
+            drawTargetLine(ctx, pad.l, ty, pad.l + pw, `Target ${targetVal.toFixed(1)} mA`);
+          }
+        }
+      },
+      {
+        id: 'mosfet-sat',
+        subject: 'edc',
+        title: 'MOSFET Drain Current (Saturation)',
+        keywords: 'MOSFET ID saturation VGS Vth W/L overdrive square law kn Cox',
+        mathHtml: `${v('I')}<sub>D</sub> ${op('=')} ${frac(num('1'), num('2'))}${v('μ')}<sub>n</sub>${v('C')}<sub>ox</sub>${frac(v('W'), v('L'))}(${v('V')}<sub>GS</sub> ${op('−')} ${v('V')}<sub>th</sub>)<sup>2</sup>`,
+        sliders: [
+          { key: 'Vgs', label: 'Gate V_GS', min: 0.5, max: 5.0, step: 0.1, value: 3.0, unit: 'V' },
+          { key: 'Vth', label: 'Threshold V_th', min: 0.5, max: 2.5, step: 0.1, value: 1.0, unit: 'V' },
+          { key: 'WL', label: 'Aspect W/L', min: 2, max: 40, step: 2, value: 10, unit: '' }
+        ],
+        compute(p) {
+          const knPrime = 0.1; // 100 uA/V^2 = 0.1 mA/V^2
+          const vov = Math.max(0, p.Vgs - p.Vth);
+          const id_mA = 0.5 * knPrime * p.WL * vov * vov;
+          return {
+            primaryVal: id_mA,
+            primaryText: `I_D = ${id_mA.toFixed(2)} mA`,
+            secondaryText: vov === 0 ? 'CUTOFF (V_GS ≤ V_th)' : `V_ov = ${vov.toFixed(1)} V`,
+            targetUnit: 'mA',
+            targetLabel: 'Drain Current I_D'
+          };
+        },
+        mnemonic: 'Break into 3 buckets: (Material physics: ½ μn Cox) × (Geometry: W/L) × (Overdrive voltage squared: Vov²).',
+        unitCheck: 'μn·Cox is in A/V², W/L is dimensionless, Vov² is in V² → (A/V²)·V² = Amperes.',
+        intuition: 'If V_GS ≤ V_th, no channel forms (I_D = 0). Doubling overdrive voltage V_ov quadruples drain current (square-law device).',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 42, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const knPrime = 0.1, maxV = 5.0, maxI = 45;
+          drawAxes(ctx, pad, pw, ph, 'Vgs (V)', 'Id (mA)');
+
+          // Threshold vertical line
+          const xth = pad.l + (p.Vth / maxV) * pw;
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(xth, pad.t); ctx.lineTo(xth, pad.t + ph); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#fb7185'; ctx.font = '10px monospace';
+          ctx.fillText(`Vth`, xth + 3, pad.t + 12);
+
+          // Parabolic transfer curve
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let vx = 0; vx <= maxV; vx += 0.05) {
+            const vov = Math.max(0, vx - p.Vth);
+            const id = Math.min(maxI, 0.5 * knPrime * p.WL * vov * vov);
+            const x = pad.l + (vx / maxV) * pw;
+            const y = pad.t + ph - (id / maxI) * ph;
+            vx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          const px = pad.l + (p.Vgs / maxV) * pw;
+          const py = pad.t + ph - (Math.min(maxI, res.primaryVal) / maxI) * ph;
+          drawGlowDot(ctx, px, py, '#f59e0b');
+
+          if (targetVal != null && targetVal <= maxI) {
+            const ty = pad.t + ph - (targetVal / maxI) * ph;
+            drawTargetLine(ctx, pad.l, ty, pad.l + pw, `Target ${targetVal.toFixed(1)} mA`);
+          }
+        }
+      },
+      {
+        id: 'opamp-gain',
+        subject: 'analog',
+        title: 'Op-Amp Gain (Inverting & Non-Inverting)',
+        keywords: 'op-amp opamp gain inverting non-inverting Rf Rin amplifier clipping',
+        mathHtml: `${v('A')}<sub>v,inv</sub> ${op('=')} ${op('−')}${frac(`${v('R')}<sub>f</sub>`, `${v('R')}<sub>in</sub>`)} &nbsp; ${op('|')} &nbsp; ${v('A')}<sub>v,non</sub> ${op('=')} ${num('1')} ${op('+')} ${frac(`${v('R')}<sub>f</sub>`, `${v('R')}<sub>in</sub>`)}`,
+        sliders: [
+          { key: 'Rf', label: 'Feedback R_f', min: 10, max: 100, step: 5, value: 40, unit: 'kΩ' },
+          { key: 'Rin', label: 'Input R_in', min: 5, max: 50, step: 5, value: 10, unit: 'kΩ' },
+          { key: 'Vin', label: 'Input Peak V_in', min: 0.5, max: 4.0, step: 0.25, value: 1.5, unit: 'V' }
+        ],
+        compute(p) {
+          const av = -(p.Rf / p.Rin);
+          const voutPeak = Math.abs(av * p.Vin);
+          const clipped = voutPeak > 12;
+          return {
+            primaryVal: Math.abs(av),
+            primaryText: `Av = ${av.toFixed(2)} V/V`,
+            secondaryText: clipped ? `CLIPPED at ±12V!` : `Vout,pk = ${voutPeak.toFixed(1)} V`,
+            targetUnit: 'V/V',
+            targetLabel: '|Gain Av|'
+          };
+        },
+        mnemonic: '"Feedback over Input" — Inverting gets a minus sign (−Rf/Rin); Non-inverting adds 1 (+1 + Rf/Rin) so its gain can never be less than 1.',
+        unitCheck: 'kΩ / kΩ cancels → dimensionless voltage gain (V/V).',
+        intuition: 'Virtual ground keeps V− = V+ = 0, forcing input current (Vin/Rin) straight through Rf. If |Av·Vin| exceeds ±12V rails, peaks clip flat.',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const midY = h / 2, maxRail = 12;
+          const scaleY = (h * 0.42) / maxRail;
+          const av = -(p.Rf / p.Rin);
+
+          // Rails
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(244,63,94,0.45)'; ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(10, midY - maxRail * scaleY); ctx.lineTo(w - 10, midY - maxRail * scaleY);
+          ctx.moveTo(10, midY + maxRail * scaleY); ctx.lineTo(w - 10, midY + maxRail * scaleY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Input wave (Amber)
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let x = 10; x <= w - 10; x += 2) {
+            const t = ((x - 10) / (w - 20)) * 2 * Math.PI * 2;
+            const y = midY - p.Vin * Math.sin(t) * scaleY;
+            x === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Output wave (Cyan, inverted & rail-clipped)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let x = 10; x <= w - 10; x += 2) {
+            const t = ((x - 10) / (w - 20)) * 2 * Math.PI * 2;
+            const raw = av * p.Vin * Math.sin(t);
+            const clipped = Math.max(-maxRail, Math.min(maxRail, raw));
+            const y = midY - clipped * scaleY;
+            x === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          ctx.fillStyle = '#fcd34d'; ctx.font = '10px monospace';
+          ctx.fillText(`CH1 Vin (${p.Vin}V)`, 14, 16);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText(`CH2 Vout (180° inv)`, w - 125, 16);
+        }
+      },
+
+      // ===================== 3. SIGNALS & SYSTEMS =====================
+      {
+        id: 'fourier-scaling',
+        subject: 'signals',
+        title: 'Fourier Transform Time-Scaling Property',
+        keywords: 'fourier transform scaling time frequency squeeze stretch sinc ω a',
+        mathHtml: `${v('x')}(${v('a')}${v('t')}) &nbsp; ${op('↔')} &nbsp; ${frac(num('1'), `|${v('a')}|`)}${v('X')}(${frac(v('ω'), v('a'))})`,
+        sliders: [
+          { key: 'a', label: 'Scale Factor a', min: 0.4, max: 3.0, step: 0.1, value: 1.0, unit: '×' },
+          { key: 'T', label: 'Base Width T', min: 1.0, max: 3.0, step: 0.5, value: 2.0, unit: 's' }
+        ],
+        compute(p) {
+          const effWidth = p.T / p.a;
+          const bwNull = (2 * Math.PI * p.a) / p.T;
+          return {
+            primaryVal: bwNull,
+            primaryText: `1st Null ω = ${bwNull.toFixed(2)} rad/s`,
+            secondaryText: `Time Width = ${effWidth.toFixed(2)} s`,
+            targetUnit: 'rad/s',
+            targetLabel: '1st Spectral Null ω'
+          };
+        },
+        mnemonic: '"Squeeze in time, stretch in frequency." Think of speeding up a voice recording (compressed time → higher pitch/frequency).',
+        unitCheck: 'If t is in seconds, ω is in rad/s. Scaling t by a scales ω by 1/a, while 1/|a| preserves area/energy scaling.',
+        intuition: 'As a → ∞ (narrow impulse δ(t)), spectrum stretches to flat infinity (all frequencies). As a → 0 (DC), spectrum collapses to a spike at ω = 0.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const halfH = h / 2;
+          // Divider
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(0, halfH); ctx.lineTo(w, halfH); ctx.stroke();
+
+          // Top: Time Domain rect(at/T)
+          const tBaseY = halfH - 14;
+          const halfPulsePx = Math.min(w * 0.42, ((p.T / p.a) / 6) * (w * 0.45));
+          const cx = w / 2;
+          ctx.fillStyle = 'rgba(245,158,11,0.22)';
+          ctx.fillRect(cx - halfPulsePx, 24, halfPulsePx * 2, tBaseY - 24);
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(12, tBaseY); ctx.lineTo(cx - halfPulsePx, tBaseY);
+          ctx.lineTo(cx - halfPulsePx, 24); ctx.lineTo(cx + halfPulsePx, 24);
+          ctx.lineTo(cx + halfPulsePx, tBaseY); ctx.lineTo(w - 12, tBaseY);
+          ctx.stroke();
+          ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 10px monospace';
+          ctx.fillText(`TIME: x(${p.a.toFixed(1)}t)`, 12, 14);
+
+          // Bottom: Frequency Domain (1/|a|) * sinc(ω / a)
+          const fBaseY = h - 18;
+          const ampScale = Math.min(1, 0.38 / p.a) * (halfH - 34);
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let x = 12; x <= w - 12; x += 2) {
+            const omega = ((x - cx) / (w * 0.45)) * 12; // rad/s
+            const arg = (omega * p.T) / (2 * p.a);
+            const sinc = Math.abs(arg) < 1e-4 ? 1 : Math.sin(arg) / arg;
+            const y = fBaseY - Math.abs(sinc) * ampScale;
+            x === 12 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 10px monospace';
+          ctx.fillText(`FREQ: (1/${p.a.toFixed(1)})|X(ω/${p.a.toFixed(1)})|`, 12, halfH + 14);
+        }
+      },
+      {
+        id: 'nyquist-sampling',
+        subject: 'signals',
+        title: 'Nyquist Sampling Theorem',
+        keywords: 'nyquist sampling rate fs fmax aliasing theorem discrete snapshots',
+        mathHtml: `${v('f')}<sub>s</sub> ${op('≥')} ${num('2')}${v('f')}<sub>max</sub>`,
+        sliders: [
+          { key: 'fmax', label: 'Signal Freq f_max', min: 1, max: 10, step: 0.5, value: 3, unit: 'Hz' },
+          { key: 'fs', label: 'Sampling Rate f_s', min: 2, max: 25, step: 1, value: 10, unit: 'Hz' }
+        ],
+        compute(p) {
+          const nyquist = 2 * p.fmax;
+          const aliased = p.fs < nyquist;
+          return {
+            primaryVal: nyquist,
+            primaryText: `f_Nyquist = ${nyquist.toFixed(1)} Hz`,
+            secondaryText: aliased ? `⚠ ALIASING! (f_s < 2f_max)` : `✓ CLEAN CAPTURE (${(p.fs / p.fmax).toFixed(1)}×)`,
+            targetUnit: 'Hz',
+            targetLabel: 'Nyquist Rate 2f_max'
+          };
+        },
+        mnemonic: '"To capture a wave\'s peak and trough, you need at least 2 snapshots per cycle."',
+        unitCheck: 'Both f_s (samples/sec) and f_max (cycles/sec) are in Hz; ratio f_s/f_max = samples per cycle.',
+        intuition: 'Drop f_s below 2·f_max and the sample dots connect into a fake lower-frequency ghost wave (aliasing — like spinning wagon wheels looking backward).',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const midY = h / 2, amp = h * 0.34;
+          const aliased = p.fs < 2 * p.fmax;
+
+          // Original analog wave
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let x = 12; x <= w - 12; x += 2) {
+            const t = (x - 12) / (w - 24); // 1 second window
+            const y = midY - Math.sin(2 * Math.PI * p.fmax * t) * amp;
+            x === 12 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Reconstructed wave (if aliased, draw apparent folded alias frequency in rose)
+          if (aliased) {
+            const fAliasSigned = p.fmax - Math.round(p.fmax / p.fs) * p.fs;
+            ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.2; ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            for (let x = 12; x <= w - 12; x += 2) {
+              const t = (x - 12) / (w - 24);
+              const y = midY - Math.sin(2 * Math.PI * fAliasSigned * t) * amp;
+              x === 12 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          // Sample stems & dots
+          const nSamples = Math.floor(p.fs);
+          for (let k = 0; k <= nSamples; k++) {
+            const t = k / p.fs;
+            if (t > 1) break;
+            const x = 12 + t * (w - 24);
+            const y = midY - Math.sin(2 * Math.PI * p.fmax * t) * amp;
+            ctx.strokeStyle = aliased ? '#f43f5e' : '#f59e0b';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(x, midY); ctx.lineTo(x, y); ctx.stroke();
+            drawGlowDot(ctx, x, y, aliased ? '#f43f5e' : '#f59e0b', 4);
+          }
+
+          ctx.fillStyle = aliased ? '#fb7185' : '#34d399';
+          ctx.font = 'bold 11px monospace';
+          ctx.fillText(aliased ? 'ALIASING DETECTED!' : 'NYQUIST SATISFIED', 14, 18);
+        }
+      },
+      {
+        id: 'convolution',
+        subject: 'signals',
+        title: 'Linear Convolution Length & Flip-Shift',
+        keywords: 'convolution LTI impulse response h[n] x[n] length flip shift',
+        mathHtml: `${v('y')}[${v('n')}] ${op('=')} ${v('x')}[${v('n')}] ${op('*')} ${v('h')}[${v('n')}] &nbsp; ${op('|')} &nbsp; ${v('L')}<sub>y</sub> ${op('=')} ${v('L')}<sub>x</sub> ${op('+')} ${v('L')}<sub>h</sub> ${op('−')} ${num('1')}`,
+        sliders: [
+          { key: 'Lx', label: 'Pulse Length L_x', min: 2, max: 8, step: 1, value: 4, unit: 'pts' },
+          { key: 'Lh', label: 'Impulse L_h', min: 2, max: 8, step: 1, value: 4, unit: 'pts' },
+          { key: 'n', label: 'Shift Index n', min: 0, max: 14, step: 1, value: 4, unit: '' }
+        ],
+        compute(p) {
+          const Ly = p.Lx + p.Lh - 1;
+          // Overlap of two unit pulses [0..Lx-1] and [0..Lh-1] at shift n
+          let overlap = 0;
+          for (let k = 0; k < p.Lx; k++) {
+            const idx = p.n - k;
+            if (idx >= 0 && idx < p.Lh) overlap++;
+          }
+          return {
+            primaryVal: Ly,
+            primaryText: `L_y = ${Ly} samples`,
+            secondaryText: `y[${p.n}] = ${overlap}`,
+            targetUnit: 'samples',
+            targetLabel: 'Output Length L_y'
+          };
+        },
+        mnemonic: '"Flip, Shift, Multiply, Add" — and output length is always Lx + Lh − 1 (two equal rectangles convolve into a triangle!).',
+        unitCheck: 'Discrete index count: starts at n_x0 + n_h0 and ends at n_xEnd + n_hEnd → total points = Lx + Lh − 1.',
+        intuition: 'If h[n] is a single impulse δ[n] (Lh = 1), Ly = Lx and the signal comes out untouched. Longer h[n] smears/smooths the signal.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 30, r: 16, t: 24, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const Ly = p.Lx + p.Lh - 1;
+          const maxN = 15, maxAmp = Math.min(p.Lx, p.Lh);
+
+          // Draw y[k] stems for k = 0..Ly-1
+          for (let k = 0; k < maxN; k++) {
+            let val = 0;
+            for (let m = 0; m < p.Lx; m++) {
+              const idx = k - m;
+              if (idx >= 0 && idx < p.Lh) val++;
+            }
+            const x = pad.l + (k / (maxN - 1)) * pw;
+            const y = pad.t + ph - (val / Math.max(1, maxAmp)) * (ph * 0.85);
+            const isCur = k === p.n;
+
+            ctx.strokeStyle = isCur ? '#f59e0b' : (val > 0 ? '#38bdf8' : '#334155');
+            ctx.lineWidth = isCur ? 3 : 2;
+            ctx.beginPath(); ctx.moveTo(x, pad.t + ph); ctx.lineTo(x, y); ctx.stroke();
+            if (val > 0 || isCur) drawGlowDot(ctx, x, y, isCur ? '#f59e0b' : '#38bdf8', isCur ? 5 : 3.5);
+          }
+
+          ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+          ctx.fillText(`Active support: 0 .. ${Ly - 1} (${p.Lx === p.Lh ? 'Triangle' : 'Trapezoid'})`, pad.l, 15);
+        }
+      },
+
+      // ===================== 4. COMMUNICATION SYSTEMS =====================
+      {
+        id: 'am-modulation',
+        subject: 'comms',
+        title: 'AM Modulation Index & Total Power',
+        keywords: 'AM amplitude modulation index mu power sideband carrier Pt Pc μ',
+        mathHtml: `${v('P')}<sub>t</sub> ${op('=')} ${v('P')}<sub>c</sub> ( ${num('1')} ${op('+')} ${frac(`${v('μ')}<sup>2</sup>`, num('2'))} )`,
+        sliders: [
+          { key: 'mu', label: 'Mod Index μ', min: 0.0, max: 1.4, step: 0.05, value: 0.8, unit: '' },
+          { key: 'Pc', label: 'Carrier Power P_c', min: 10, max: 200, step: 5, value: 100, unit: 'W' }
+        ],
+        compute(p) {
+          const Pt = p.Pc * (1 + (p.mu * p.mu) / 2);
+          const eff = ((p.mu * p.mu) / (2 + p.mu * p.mu)) * 100;
+          return {
+            primaryVal: Pt,
+            primaryText: `P_t = ${Pt.toFixed(1)} W`,
+            secondaryText: p.mu > 1 ? `⚠ OVER-MODULATED!` : `Efficiency η = ${eff.toFixed(1)}%`,
+            targetUnit: 'W',
+            targetLabel: 'Total AM Power P_t'
+          };
+        },
+        mnemonic: 'Carrier power (1) + Two sidebands (μ²/4 each → μ²/2 total). At μ = 1 (100% mod), total power is 1.5·Pc (1/3 in sidebands).',
+        unitCheck: 'μ = Am/Ac is dimensionless (V/V), so (1 + μ²/2) is a pure multiplier preserving Watts.',
+        intuition: 'If μ > 1, the envelope pinches through zero causing phase reversal and distortion in envelope detectors. At μ = 0, only unmodulated carrier transmits.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const midY = h / 2, amp = h * 0.22;
+          const over = p.mu > 1;
+
+          // Carrier modulated waveform
+          ctx.strokeStyle = over ? '#f43f5e' : '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let x = 10; x <= w - 10; x += 1.5) {
+            const t = (x - 10) / (w - 20);
+            const env = 1 + p.mu * Math.cos(2 * Math.PI * 2 * t);
+            const sig = env * Math.cos(2 * Math.PI * 26 * t);
+            const y = midY - sig * amp;
+            x === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Upper & lower envelope
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]);
+          [1, -1].forEach(sign => {
+            ctx.beginPath();
+            for (let x = 10; x <= w - 10; x += 3) {
+              const t = (x - 10) / (w - 20);
+              const env = 1 + p.mu * Math.cos(2 * Math.PI * 2 * t);
+              const y = midY - sign * env * amp;
+              x === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          });
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = over ? '#fb7185' : '#fcd34d';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(over ? 'OVER-MODULATION DISTORTION (μ > 1)' : `μ = ${(p.mu * 100).toFixed(0)}% · Envelope Clean`, 12, 16);
+        }
+      },
+      {
+        id: 'fm-carson',
+        subject: 'comms',
+        title: "FM Bandwidth (Carson's Rule)",
+        keywords: 'FM frequency modulation bandwidth Carson rule beta deviation delta f fm β Δf',
+        mathHtml: `${v('BW')} ${op('=')} ${num('2')}(Δ${v('f')} ${op('+')} ${v('f')}<sub>m</sub>) ${op('=')} ${num('2')}${v('f')}<sub>m</sub>(${v('β')} ${op('+')} ${num('1')})`,
+        sliders: [
+          { key: 'df', label: 'Freq Deviation Δf', min: 5, max: 100, step: 5, value: 75, unit: 'kHz' },
+          { key: 'fm', label: 'Message Freq f_m', min: 1, max: 20, step: 1, value: 15, unit: 'kHz' }
+        ],
+        compute(p) {
+          const bw = 2 * (p.df + p.fm);
+          const beta = p.df / p.fm;
+          return {
+            primaryVal: bw,
+            primaryText: `BW = ${bw.toFixed(0)} kHz`,
+            secondaryText: `β = ${beta.toFixed(2)} (${beta < 1 ? 'NBFM' : 'WBFM'})`,
+            targetUnit: 'kHz',
+            targetLabel: 'FM Bandwidth'
+          };
+        },
+        mnemonic: '"2 times (Deviation + Message)" — think of it as the AM bandwidth (2·fm) stretched out by the frequency swing (2·Δf).',
+        unitCheck: 'Δf and fm are both in kHz → sum is kHz → ×2 gives kHz. Commercial FM: 2(75 + 15) = 180 kHz.',
+        intuition: 'When β ≪ 1 (Narrowband FM), BW ≈ 2·fm (just like AM). When β ≫ 1 (Wideband FM), BW ≈ 2·Δf.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const midY = h * 0.48, amp = h * 0.28;
+          const beta = p.df / p.fm;
+          const visBeta = Math.min(8, beta * 0.9);
+
+          // Live FM time-domain wave (frequency compresses & expands)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let x = 10; x <= w - 10; x += 1.5) {
+            const t = (x - 10) / (w - 20);
+            const phase = 2 * Math.PI * 12 * t + visBeta * Math.sin(2 * Math.PI * 1.5 * t);
+            const y = midY - Math.cos(phase) * amp;
+            x === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Carson Bandwidth bracket at bottom
+          const bwRatio = Math.min(1, (2 * (p.df + p.fm)) / 240);
+          const barW = Math.max(30, bwRatio * (w - 40));
+          const x0 = (w - barW) / 2;
+          const by = h - 22;
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(x0, by - 5); ctx.lineTo(x0, by); ctx.lineTo(x0 + barW, by); ctx.lineTo(x0 + barW, by - 5);
+          ctx.stroke();
+          ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 10px monospace';
+          ctx.fillText(`Carson BW = ${2 * (p.df + p.fm)} kHz (β = ${beta.toFixed(1)})`, 12, 16);
+        }
+      },
+      {
+        id: 'shannon-hartley',
+        subject: 'comms',
+        title: 'Shannon-Hartley Channel Capacity',
+        keywords: 'shannon hartley channel capacity bandwidth SNR log2 bits bps',
+        mathHtml: `${v('C')} ${op('=')} ${v('B')} log<sub>2</sub>( ${num('1')} ${op('+')} <span class="var">SNR</span> )`,
+        sliders: [
+          { key: 'B', label: 'Bandwidth B', min: 1, max: 50, step: 1, value: 20, unit: 'MHz' },
+          { key: 'snrDb', label: 'SNR (dB)', min: 0, max: 35, step: 1, value: 15, unit: 'dB' }
+        ],
+        compute(p) {
+          const snrLin = Math.pow(10, p.snrDb / 10);
+          const cap = p.B * Math.log2(1 + snrLin);
+          return {
+            primaryVal: cap,
+            primaryText: `C = ${cap.toFixed(1)} Mbps`,
+            secondaryText: `SNR_lin = ${snrLin.toFixed(1)}×`,
+            targetUnit: 'Mbps',
+            targetLabel: 'Channel Capacity C'
+          };
+        },
+        mnemonic: 'Bandwidth (B) is outside the log (linear gain = expensive), while power/SNR is trapped inside log₂ (diminishing returns).',
+        unitCheck: 'B (Hz = cycles/s) × log₂(dimensionless) [bits/cycle] = bits/second (bps).',
+        intuition: 'Doubling Bandwidth doubles capacity immediately. Doubling transmit power only adds +1 bit/s/Hz at high SNR!',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 44, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxDb = 35, maxC = 500;
+          drawAxes(ctx, pad, pw, ph, 'SNR (dB)', 'C (Mbps)');
+
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let db = 0; db <= maxDb; db += 1) {
+            const c = p.B * Math.log2(1 + Math.pow(10, db / 10));
+            const x = pad.l + (db / maxDb) * pw;
+            const y = pad.t + ph - (Math.min(maxC, c) / maxC) * ph;
+            db === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          const px = pad.l + (p.snrDb / maxDb) * pw;
+          const py = pad.t + ph - (Math.min(maxC, res.primaryVal) / maxC) * ph;
+          drawGlowDot(ctx, px, py, '#f59e0b');
+
+          if (targetVal != null && targetVal <= maxC) {
+            const ty = pad.t + ph - (targetVal / maxC) * ph;
+            drawTargetLine(ctx, pad.l, ty, pad.l + pw, `Target ${targetVal.toFixed(0)} Mbps`);
+          }
+        }
+      },
+      {
+        id: 'friis-transmission',
+        subject: 'comms',
+        title: 'Friis Transmission & Free-Space Path Loss',
+        keywords: 'friis transmission antenna wireless path loss FSPL distance lambda dBm',
+        mathHtml: `${v('P')}<sub>r</sub> ${op('=')} ${v('P')}<sub>t</sub>${v('G')}<sub>t</sub>${v('G')}<sub>r</sub> ( ${frac(v('λ'), `${num('4')}π${v('d')}`)} )<sup>2</sup>`,
+        sliders: [
+          { key: 'd', label: 'Distance d', min: 0.2, max: 10, step: 0.2, value: 2.0, unit: 'km' },
+          { key: 'f', label: 'Carrier Freq f', min: 0.5, max: 6.0, step: 0.5, value: 2.4, unit: 'GHz' },
+          { key: 'Pt', label: 'Tx Power P_t', min: 0, max: 40, step: 2, value: 20, unit: 'dBm' }
+        ],
+        compute(p) {
+          // FSPL(dB) = 20log10(d_km) + 20log10(f_GHz) + 92.45
+          const fspl = 20 * Math.log10(p.d) + 20 * Math.log10(p.f) + 92.45;
+          const prDbm = p.Pt - fspl; // assuming unity gain Gt=Gr=0 dBi
+          return {
+            primaryVal: fspl,
+            primaryText: `FSPL = ${fspl.toFixed(1)} dB`,
+            secondaryText: `P_r (0 dBi) = ${prDbm.toFixed(1)} dBm`,
+            targetUnit: 'dB',
+            targetLabel: 'Path Loss (FSPL)'
+          };
+        },
+        mnemonic: '"Double distance or double frequency → lose 6 dB (1/4 the power)." (λ / 4πd)² is the spherical spreading factor.',
+        unitCheck: 'λ (m) / d (m) cancels; Gains Gt, Gr are unitless ratios → Pr inherits Pt units (W or dBm).',
+        intuition: 'Higher frequency means smaller λ, which shrinks the receiving antenna\'s effective capture area (∝ λ²), raising path loss.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 44, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxD = 10, minL = 70, maxL = 135;
+          drawAxes(ctx, pad, pw, ph, 'Dist (km)', 'FSPL (dB)');
+
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let d = 0.2; d <= maxD; d += 0.15) {
+            const loss = 20 * Math.log10(d) + 20 * Math.log10(p.f) + 92.45;
+            const x = pad.l + (d / maxD) * pw;
+            const norm = Math.max(0, Math.min(1, (loss - minL) / (maxL - minL)));
+            const y = pad.t + ph - norm * ph;
+            d === 0.2 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          const px = pad.l + (p.d / maxD) * pw;
+          const pnorm = Math.max(0, Math.min(1, (res.primaryVal - minL) / (maxL - minL)));
+          const py = pad.t + ph - pnorm * ph;
+          drawGlowDot(ctx, px, py, '#f59e0b');
+
+          if (targetVal != null && targetVal >= minL && targetVal <= maxL) {
+            const ty = pad.t + ph - ((targetVal - minL) / (maxL - minL)) * ph;
+            drawTargetLine(ctx, pad.l, ty, pad.l + pw, `Target ${targetVal.toFixed(1)} dB`);
+          }
+        }
+      },
+
+      // ===================== 5. ELECTROMAGNETICS (EMFT) =====================
+      {
+        id: 'char-impedance',
+        subject: 'emft',
+        title: 'Characteristic Impedance of Lossless Line',
+        keywords: 'characteristic impedance Z0 lossless transmission line L C ohms 50 75',
+        mathHtml: `${v('Z')}<sub>0</sub> ${op('=')} ${sqrt(frac(v('L'), v('C')))}`,
+        sliders: [
+          { key: 'L', label: 'Inductance L', min: 100, max: 900, step: 25, value: 250, unit: 'nH/m' },
+          { key: 'C', label: 'Capacitance C', min: 25, max: 300, step: 5, value: 100, unit: 'pF/m' }
+        ],
+        compute(p) {
+          const z0 = Math.sqrt((p.L * 1e-9) / (p.C * 1e-12));
+          return {
+            primaryVal: z0,
+            primaryText: `Z₀ = ${z0.toFixed(1)} Ω`,
+            secondaryText: Math.abs(z0 - 50) < 3 ? '✓ 50 Ω RF Standard!' : (Math.abs(z0 - 75) < 3 ? '✓ 75 Ω Video Std!' : `v_p = ${(1 / Math.sqrt(p.L * 1e-9 * p.C * 1e-12) / 1e8).toFixed(2)}×10⁸ m/s`),
+            targetUnit: 'Ω',
+            targetLabel: 'Impedance Z₀'
+          };
+        },
+        mnemonic: 'Impedance is in Ohms (Ω). Since XL = ωL and XC = 1/(ωC), multiplying them cancels ω: XL · XC = L/C → √(L/C) gives Ohms!',
+        unitCheck: '√((H/m)/(F/m)) = √(H/F) = √((Ω·s)/(s/Ω)) = √(Ω²) = Ω.',
+        intuition: 'Wider spacing between conductors increases L and decreases C → higher Z₀. Closer conductors boost C → lower Z₀.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          // Coax cross-section on left + Z0 impedance bar on right
+          const cx = w * 0.3, cy = h * 0.5;
+          const outerR = Math.min(w * 0.18, h * 0.38);
+          // Inner radius shrinks as Z0 grows (Z0 ~ ln(b/a))
+          const innerR = Math.max(6, outerR * Math.exp(-res.primaryVal / 95));
+
+          // Outer shield
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(cx, cy, outerR, 0, Math.PI * 2); ctx.stroke();
+          // Dielectric
+          ctx.fillStyle = 'rgba(56,189,248,0.12)';
+          ctx.beginPath(); ctx.arc(cx, cy, outerR - 2, 0, Math.PI * 2); ctx.fill();
+          // E-field radial lines
+          ctx.strokeStyle = 'rgba(56,189,248,0.5)'; ctx.lineWidth = 1;
+          for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
+            ctx.lineTo(cx + Math.cos(ang) * (outerR - 3), cy + Math.sin(ang) * (outerR - 3));
+            ctx.stroke();
+          }
+          // Inner conductor
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath(); ctx.arc(cx, cy, innerR, 0, Math.PI * 2); ctx.fill();
+
+          // Right: Z0 Gauge Bar (0 to 200 Ω)
+          const gx = w * 0.58, gw = w * 0.34, gy = h * 0.45, gh = 22;
+          ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5;
+          ctx.fillRect(gx, gy, gw, gh); ctx.strokeRect(gx, gy, gw, gh);
+          const fillW = Math.min(1, res.primaryVal / 200) * gw;
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(gx, gy, fillW, gh);
+
+          // 50 and 75 Ohm ticks
+          [50, 75].forEach(std => {
+            const sx = gx + (std / 200) * gw;
+            ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(sx, gy - 6); ctx.lineTo(sx, gy + gh + 6); ctx.stroke();
+            ctx.fillStyle = '#34d399'; ctx.font = '9px monospace';
+            ctx.fillText(`${std}Ω`, sx - 8, gy + gh + 18);
+          });
+
+          if (targetVal != null && targetVal <= 200) {
+            const tx = gx + (targetVal / 200) * gw;
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(tx, gy - 10); ctx.lineTo(tx, gy + gh + 10); ctx.stroke();
+          }
+          ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 12px monospace';
+          ctx.fillText(`Z₀ = ${res.primaryVal.toFixed(1)} Ω`, gx, gy - 14);
+        }
+      },
+      {
+        id: 'skin-depth',
+        subject: 'emft',
+        title: 'Skin Depth (δ) in Conductors',
+        keywords: 'skin depth delta δ frequency conductivity sigma mu conductor EMFT surface',
+        mathHtml: `${v('δ')} ${op('=')} ${frac(num('1'), sqrt(`π${v('f')}${v('μ')}${v('σ')}`))}`,
+        sliders: [
+          { key: 'logF', label: 'Freq (10^x Hz)', min: 2, max: 8, step: 0.25, value: 4, unit: 'logHz' },
+          { key: 'sigma', label: 'Conductivity σ', min: 5, max: 60, step: 5, value: 58, unit: 'MS/m' },
+          { key: 'mur', label: 'Rel. Perm μ_r', min: 1, max: 50, step: 1, value: 1, unit: '' }
+        ],
+        compute(p) {
+          const f = Math.pow(10, p.logF);
+          const mu = 4 * Math.PI * 1e-7 * p.mur;
+          const sigma = p.sigma * 1e6;
+          const delta_mm = (1 / Math.sqrt(Math.PI * f * mu * sigma)) * 1000;
+          const fLabel = f >= 1e6 ? `${(f / 1e6).toFixed(1)} MHz` : (f >= 1e3 ? `${(f / 1e3).toFixed(1)} kHz` : `${f.toFixed(0)} Hz`);
+          return {
+            primaryVal: delta_mm,
+            primaryText: `δ = ${delta_mm < 0.05 ? (delta_mm * 1000).toFixed(1) + ' µm' : delta_mm.toFixed(2) + ' mm'}`,
+            secondaryText: `f = ${fLabel}`,
+            targetUnit: 'mm',
+            targetLabel: 'Skin Depth δ (mm)'
+          };
+        },
+        mnemonic: 'High frequency (f) and high conductivity (σ) push current to the surface, making skin depth smaller — so BOTH live in the denominator under √.',
+        unitCheck: '1 / √(s⁻¹ · (Ω·s/m) · (1/(Ω·m))) = 1 / √(1/m²) = meters.',
+        intuition: 'At DC (f → 0), δ → ∞ so current fills the entire wire. At GHz RF, δ shrinks to microns — that\'s why hollow waveguides work!',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const cx = w * 0.5, cy = h * 0.52;
+          const wireR = Math.min(w, h) * 0.36;
+          // Visual skin thickness mapped from delta_mm (wire radius assumed 5mm)
+          const fracSkin = Math.min(1, Math.max(0.05, res.primaryVal / 5.0));
+
+          // Wire base (dark interior)
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath(); ctx.arc(cx, cy, wireR, 0, Math.PI * 2); ctx.fill();
+
+          // Glowing current ring (outer skin)
+          const grad = ctx.createRadialGradient(cx, cy, wireR * Math.max(0, 1 - fracSkin), cx, cy, wireR);
+          grad.addColorStop(0, 'rgba(56, 189, 248, 0.03)');
+          grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.55)');
+          grad.addColorStop(1, 'rgba(56, 189, 248, 0.95)');
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(cx, cy, wireR, 0, Math.PI * 2); ctx.fill();
+
+          // Outer copper rim
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, cy, wireR, 0, Math.PI * 2); ctx.stroke();
+
+          // Skin depth callout
+          ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`Wire Cross-Section (r = 5 mm)`, 12, 16);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText(`Current crowded in outer ${(fracSkin * 100).toFixed(0)}%`, 12, h - 10);
+        }
+      },
+      {
+        id: 'vswr-reflection',
+        subject: 'emft',
+        title: 'VSWR & Reflection Coefficient (Γ)',
+        keywords: 'VSWR standing wave ratio reflection coefficient gamma ZL Z0 impedance match Γ',
+        mathHtml: `${v('Γ')} ${op('=')} ${frac(`${v('Z')}<sub>L</sub> ${op('−')} ${v('Z')}<sub>0</sub>`, `${v('Z')}<sub>L</sub> ${op('+')} ${v('Z')}<sub>0</sub>`)} &nbsp; ${op('|')} &nbsp; <span class="var">VSWR</span> ${op('=')} ${frac(`${num('1')} ${op('+')} |${v('Γ')}|`, `${num('1')} ${op('−')} |${v('Γ')}|`)}`,
+        sliders: [
+          { key: 'ZL', label: 'Load Z_L', min: 10, max: 250, step: 5, value: 100, unit: 'Ω' },
+          { key: 'Z0', label: 'Line Z₀', min: 25, max: 125, step: 5, value: 50, unit: 'Ω' }
+        ],
+        compute(p) {
+          const gamma = (p.ZL - p.Z0) / (p.ZL + p.Z0);
+          const absG = Math.abs(gamma);
+          const vswr = absG >= 0.999 ? 999 : (1 + absG) / (1 - absG);
+          return {
+            primaryVal: vswr,
+            primaryText: `VSWR = ${vswr.toFixed(2)} : 1`,
+            secondaryText: `Γ = ${gamma >= 0 ? '+' : ''}${gamma.toFixed(2)}`,
+            targetUnit: '',
+            targetLabel: 'VSWR'
+          };
+        },
+        mnemonic: '"Load minus Line over Load plus Line." Matched line (ZL = Z0) → Γ = 0 → VSWR = 1 (flat perfection!).',
+        unitCheck: 'Both Γ and VSWR are dimensionless ratios. Note: 1 ≤ VSWR ≤ ∞ and 0 ≤ |Γ| ≤ 1.',
+        intuition: 'When ZL ≠ Z0, reflected energy bounces back and interferes with the forward wave, creating peaks (1+|Γ|) and nulls (1−|Γ|).',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const gamma = (p.ZL - p.Z0) / (p.ZL + p.Z0);
+          const absG = Math.abs(gamma);
+          const baseY = h - 26, maxH = h - 54;
+
+          // Standing wave envelope |V(z)| = |1 + Γ e^(-j2βz)|
+          ctx.strokeStyle = absG < 0.05 ? '#10b981' : '#38bdf8';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          for (let x = 14; x <= w - 14; x += 2) {
+            const theta = ((x - 14) / (w - 28)) * 4 * Math.PI; // 2 wavelengths
+            const re = 1 + gamma * Math.cos(theta);
+            const im = -gamma * Math.sin(theta);
+            const mag = Math.sqrt(re * re + im * im); // range 0..2
+            const y = baseY - (mag / 2.0) * maxH;
+            x === 14 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Vmax and Vmin reference lines
+          const yMax = baseY - ((1 + absG) / 2) * maxH;
+          const yMin = baseY - ((1 - absG) / 2) * maxH;
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(14, yMax); ctx.lineTo(w - 14, yMax);
+          ctx.moveTo(14, yMin); ctx.lineTo(w - 14, yMin);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#fcd34d'; ctx.font = '10px monospace';
+          ctx.fillText(`Vmax = ${(1 + absG).toFixed(2)}`, 14, Math.max(14, yMax - 4));
+          ctx.fillText(`Vmin = ${(1 - absG).toFixed(2)}`, w - 84, Math.min(h - 8, yMin + 12));
+        }
+      },
+      {
+        id: 'maxwell-wave',
+        subject: 'emft',
+        title: "Maxwell's Equations: EM Wave Velocity & η",
+        keywords: 'maxwell equations wave velocity vp intrinsic impedance eta permittivity permeability ε μ',
+        mathHtml: `${v('v')}<sub>p</sub> ${op('=')} ${frac(num('1'), sqrt(`${v('μ')}${v('ε')}`))} &nbsp; ${op('|')} &nbsp; ${v('η')} ${op('=')} ${sqrt(frac(v('μ'), v('ε')))}`,
+        sliders: [
+          { key: 'er', label: 'Permittivity ε_r', min: 1.0, max: 12.0, step: 0.5, value: 4.0, unit: '' },
+          { key: 'mr', label: 'Permeability μ_r', min: 1.0, max: 4.0, step: 0.5, value: 1.0, unit: '' }
+        ],
+        compute(p) {
+          const vp = 3.0 / Math.sqrt(p.er * p.mr); // in 10^8 m/s
+          const eta = 376.73 * Math.sqrt(p.mr / p.er);
+          return {
+            primaryVal: eta,
+            primaryText: `η = ${eta.toFixed(1)} Ω`,
+            secondaryText: `v_p = ${vp.toFixed(2)}×10⁸ m/s`,
+            targetUnit: 'Ω',
+            targetLabel: 'Intrinsic Impedance η'
+          };
+        },
+        mnemonic: '"Multiply μ·ε for speed (1/√με), Divide μ/ε for impedance (√μ/ε)." Free space gives c = 3×10⁸ m/s and η₀ ≈ 120π ≈ 377 Ω.',
+        unitCheck: 'Just like Z₀ = √(L/C) and v = 1/√(LC) — μ plays the role of inductance, ε plays the role of capacitance!',
+        intuition: 'Higher dielectric constant ε_r slows the EM wave down and compresses its wavelength λ = λ₀/√ε_r (why PCB traces are shorter!).',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const midY = h / 2, amp = h * 0.30;
+          const n = Math.sqrt(p.er * p.mr); // refractive index slows wave -> more cycles in box
+
+          // E-field (Cyan, vertical oscillation)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let x = 14; x <= w - 14; x += 2) {
+            const z = (x - 14) / (w - 28);
+            const y = midY - Math.sin(2 * Math.PI * 1.5 * n * z) * amp;
+            x === 14 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // H-field (Amber, tilted perspective orthogonal oscillation)
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let x = 14; x <= w - 14; x += 2) {
+            const z = (x - 14) / (w - 28);
+            const s = Math.sin(2 * Math.PI * 1.5 * n * z);
+            const px = x + s * 10;
+            const py = midY + s * amp * 0.45;
+            x === 14 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 10px monospace';
+          ctx.fillText(`E-field (Cyan) ⊥ H-field (Amber)`, 12, 16);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(`λ / λ₀ = ${(1 / n).toFixed(2)}`, w - 95, 16);
+        }
+      },
+
+      // ===================== 6. DIGITAL ELECTRONICS =====================
+      {
+        id: 'demorgan',
+        subject: 'digital',
+        title: "De Morgan's Theorems (Boolean Algebra)",
+        keywords: 'boolean De Morgan theorem NAND NOR logic gate break line change sign',
+        mathHtml: `<span class="math-over">${v('A')} ${op('·')} ${v('B')}</span> ${op('=')} <span class="math-over">${v('A')}</span> ${op('+')} <span class="math-over">${v('B')}</span> &nbsp; ${op('|')} &nbsp; <span class="math-over">${v('A')} ${op('+')} ${v('B')}</span> ${op('=')} <span class="math-over">${v('A')}</span> ${op('·')} <span class="math-over">${v('B')}</span>`,
+        sliders: [
+          { key: 'A', label: 'Input A (0/1)', min: 0, max: 1, step: 1, value: 1, unit: '' },
+          { key: 'B', label: 'Input B (0/1)', min: 0, max: 1, step: 1, value: 0, unit: '' },
+          { key: 'law', label: 'Law (0:NAND/1:NOR)', min: 0, max: 1, step: 1, value: 0, unit: '' }
+        ],
+        compute(p) {
+          const lhs = p.law === 0 ? ((p.A & p.B) ? 0 : 1) : ((p.A | p.B) ? 0 : 1);
+          const rhs = p.law === 0 ? ((!p.A || !p.B) ? 1 : 0) : ((!p.A && !p.B) ? 1 : 0);
+          return {
+            primaryVal: lhs,
+            primaryText: `Out = ${lhs} (LHS = RHS = ${rhs})`,
+            secondaryText: p.law === 0 ? 'NAND ≡ Bubbled-OR' : 'NOR ≡ Bubbled-AND',
+            targetUnit: '',
+            targetLabel: 'Logic Output (0 or 1)'
+          };
+        },
+        mnemonic: '"Break the line, change the sign!" Split the top negation bar and flip AND (·) ↔ OR (+).',
+        unitCheck: 'Boolean values are strictly binary {0, 1}; both sides must match across all 4 truth-table rows.',
+        intuition: 'A NAND gate outputs 1 whenever EITHER input is 0 (Bubbled-OR). A NOR gate outputs 1 only when BOTH inputs are 0 (Bubbled-AND).',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const out = res.primaryVal;
+          const col = (bit) => bit ? '#38bdf8' : '#475569';
+
+          // Left Gate Box (NAND / NOR)
+          const gx1 = w * 0.14, gy = h * 0.34, gw = 76, gh = 48;
+          ctx.strokeStyle = col(p.A); ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(14, gy + 12); ctx.lineTo(gx1, gy + 12); ctx.stroke();
+          ctx.strokeStyle = col(p.B);
+          ctx.beginPath(); ctx.moveTo(14, gy + 36); ctx.lineTo(gx1, gy + 36); ctx.stroke();
+
+          ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+          ctx.fillRect(gx1, gy, gw, gh); ctx.strokeRect(gx1, gy, gw, gh);
+          ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 12px monospace';
+          ctx.fillText(p.law === 0 ? 'NAND' : 'NOR', gx1 + 18, gy + 28);
+
+          // Output wire
+          ctx.strokeStyle = col(out); ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.moveTo(gx1 + gw, gy + 24); ctx.lineTo(gx1 + gw + 28, gy + 24); ctx.stroke();
+          drawGlowDot(ctx, gx1 + gw + 28, gy + 24, out ? '#38bdf8' : '#64748b');
+
+          // Equivalence symbol
+          ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 18px monospace';
+          ctx.fillText('≡', w * 0.46, gy + 30);
+
+          // Right Gate Box (Bubbled-OR / Bubbled-AND)
+          const gx2 = w * 0.56;
+          ctx.strokeStyle = col(1 - p.A); ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(gx2 - 22, gy + 12); ctx.lineTo(gx2, gy + 12); ctx.stroke();
+          ctx.strokeStyle = col(1 - p.B);
+          ctx.beginPath(); ctx.moveTo(gx2 - 22, gy + 36); ctx.lineTo(gx2, gy + 36); ctx.stroke();
+
+          ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+          ctx.fillRect(gx2, gy, gw + 10, gh); ctx.strokeRect(gx2, gy, gw + 10, gh);
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(p.law === 0 ? 'Ā + B̄' : 'Ā · B̄', gx2 + 20, gy + 28);
+
+          // Compact truth table strip at bottom
+          const ty = h - 22;
+          ctx.font = '10px monospace';
+          [[0,0],[0,1],[1,0],[1,1]].forEach(([a,b], idx) => {
+            const active = a === p.A && b === p.B;
+            const yVal = p.law === 0 ? ((a & b) ? 0 : 1) : ((a | b) ? 0 : 1);
+            const x = 16 + idx * ((w - 32) / 4);
+            ctx.fillStyle = active ? 'rgba(56,189,248,0.22)' : 'rgba(15,23,42,0.7)';
+            ctx.fillRect(x, ty - 13, (w - 48) / 4, 18);
+            ctx.fillStyle = active ? '#fcd34d' : '#94a3b8';
+            ctx.fillText(`${a}${b}→${yVal}`, x + 6, ty);
+          });
+        }
+      },
+      {
+        id: 'number-conversion',
+        subject: 'digital',
+        title: 'Binary, Decimal & Hexadecimal Conversion',
+        keywords: 'binary decimal hex hexadecimal radix number conversion 8421 nibble bit',
+        mathHtml: `${v('N')}<sub>10</sub> ${op('=')} Σ ${v('b')}<sub>i</sub> ${op('·')} ${num('2')}<sup>${v('i')}</sup> &nbsp; ${op('|')} &nbsp; <span class="num">4 bits = 1 Hex digit</span>`,
+        sliders: [
+          { key: 'dec', label: 'Decimal N', min: 0, max: 255, step: 1, value: 173, unit: 'dec' }
+        ],
+        compute(p) {
+          const bin = p.dec.toString(2).padStart(8, '0');
+          const hex = '0x' + p.dec.toString(16).toUpperCase().padStart(2, '0');
+          return {
+            primaryVal: p.dec,
+            primaryText: `${hex} · ${bin.slice(0, 4)} ${bin.slice(4)}`,
+            secondaryText: `Octal: 0o${p.dec.toString(8)}`,
+            targetUnit: 'dec',
+            targetLabel: 'Decimal Value'
+          };
+        },
+        mnemonic: '"8-4-2-1 Nibble Rule" — Split any binary string into 4-bit nibbles from the right; each nibble maps straight to one Hex digit (0–9, A=10..F=15).',
+        unitCheck: 'Max 8-bit unsigned value is 2⁸ − 1 = 255 (1111 1111₂ = 0xFF).',
+        intuition: 'Left-shifting by 1 bit multiplies by 2; right-shifting divides by 2. Every nibble boundary is a clean power of 16.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const bin = p.dec.toString(2).padStart(8, '0');
+          const hex = p.dec.toString(16).toUpperCase().padStart(2, '0');
+          const weights = [128, 64, 32, 16, 8, 4, 2, 1];
+          const boxW = Math.min(36, (w - 56) / 8);
+          const startX = (w - (boxW * 8 + 18)) / 2;
+          const y = h * 0.36;
+
+          for (let i = 0; i < 8; i++) {
+            const bit = bin[i] === '1';
+            const x = startX + i * boxW + (i >= 4 ? 14 : 0);
+            ctx.fillStyle = bit ? 'rgba(56,189,248,0.28)' : '#0f172a';
+            ctx.strokeStyle = bit ? '#38bdf8' : '#334155';
+            ctx.lineWidth = 1.8;
+            ctx.fillRect(x, y, boxW - 4, 42);
+            ctx.strokeRect(x, y, boxW - 4, 42);
+
+            ctx.fillStyle = bit ? '#7dd3fc' : '#64748b';
+            ctx.font = 'bold 16px monospace';
+            ctx.fillText(bin[i], x + (boxW - 14) / 2, y + 26);
+
+            ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+            ctx.fillText(weights[i], x + 2, y - 6);
+          }
+
+          // Nibble hex brackets
+          ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 14px monospace';
+          ctx.fillText(`High Nibble = 0x${hex[0]}`, startX + 8, y + 66);
+          ctx.fillText(`Low Nibble = 0x${hex[1]}`, startX + boxW * 4 + 22, y + 66);
+        }
+      },
+      {
+        id: 'setup-hold-timing',
+        subject: 'digital',
+        title: 'Flip-Flop Setup, Hold & Max Clock (f_max)',
+        keywords: 'setup hold time flip flop clock period fmax timing violation slack digital',
+        mathHtml: `${v('T')}<sub>clk</sub> ${op('≥')} ${v('t')}<sub>cq</sub> ${op('+')} ${v('t')}<sub>comb</sub> ${op('+')} ${v('t')}<sub>su</sub> &nbsp; ${op('|')} &nbsp; ${v('f')}<sub>max</sub> ${op('=')} ${frac(num('1'), `${v('T')}<sub>clk,min</sub>`)}`,
+        sliders: [
+          { key: 'tcomb', label: 'Logic t_comb', min: 1, max: 14, step: 0.5, value: 5.5, unit: 'ns' },
+          { key: 'tsu', label: 'Setup t_su', min: 0.5, max: 4.0, step: 0.5, value: 1.5, unit: 'ns' },
+          { key: 'Tclk', label: 'Clock T_clk', min: 4, max: 20, step: 0.5, value: 10.0, unit: 'ns' }
+        ],
+        compute(p) {
+          const tcq = 1.0; // 1 ns clock-to-Q
+          const tMin = tcq + p.tcomb + p.tsu;
+          const fmax = 1000 / tMin; // MHz
+          const slack = p.Tclk - tMin;
+          return {
+            primaryVal: fmax,
+            primaryText: `f_max = ${fmax.toFixed(1)} MHz`,
+            secondaryText: slack < 0 ? `⚠ SETUP VIOLATION (${slack.toFixed(1)} ns)` : `✓ Slack = +${slack.toFixed(1)} ns`,
+            targetUnit: 'MHz',
+            targetLabel: 'Max Clock f_max'
+          };
+        },
+        mnemonic: '"Setup is BEFORE the clock edge (limits max frequency); Hold is AFTER the clock edge (independent of clock speed!)."',
+        unitCheck: '1 / nanoseconds = GHz; 1000 / ns = MHz (e.g., 10 ns period = 100 MHz).',
+        intuition: 'If combinational logic is too slow, data arrives inside the setup window → metastability! Lowering clock speed fixes setup, never hold.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const tcq = 1.0, tMin = tcq + p.tcomb + p.tsu;
+          const violation = p.Tclk < tMin;
+          const maxNs = 22;
+          const toX = (ns) => 20 + (ns / maxNs) * (w - 40);
+
+          // CLK waveform (top)
+          const clkY = 46;
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(toX(0), clkY); ctx.lineTo(toX(0), clkY - 22);
+          ctx.lineTo(toX(p.Tclk / 2), clkY - 22); ctx.lineTo(toX(p.Tclk / 2), clkY);
+          ctx.lineTo(toX(p.Tclk), clkY); ctx.lineTo(toX(p.Tclk), clkY - 22);
+          ctx.lineTo(toX(Math.min(maxNs, p.Tclk * 1.5)), clkY - 22);
+          ctx.stroke();
+          ctx.fillStyle = '#7dd3fc'; ctx.font = '10px monospace';
+          ctx.fillText(`CLK (T = ${p.Tclk} ns)`, 16, 16);
+
+          // Setup window shaded zone before 2nd rising edge
+          const suStart = toX(Math.max(0, p.Tclk - p.tsu));
+          const clkEdge2 = toX(p.Tclk);
+          ctx.fillStyle = violation ? 'rgba(244,63,94,0.35)' : 'rgba(245,158,11,0.22)';
+          ctx.fillRect(suStart, 22, clkEdge2 - suStart, h - 42);
+          ctx.strokeStyle = violation ? '#f43f5e' : '#f59e0b'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(clkEdge2, 22); ctx.lineTo(clkEdge2, h - 20); ctx.stroke();
+
+          // Data arrival bar (tcq + tcomb)
+          const dataY = h * 0.64;
+          const x0 = toX(0), xCq = toX(tcq), xArr = toX(Math.min(maxNs, tcq + p.tcomb));
+          ctx.fillStyle = 'rgba(16,185,129,0.35)';
+          ctx.fillRect(x0, dataY, xCq - x0, 22);
+          ctx.fillStyle = violation ? 'rgba(244,63,94,0.5)' : 'rgba(56,189,248,0.35)';
+          ctx.fillRect(xCq, dataY, Math.max(4, xArr - xCq), 22);
+          ctx.strokeStyle = violation ? '#f43f5e' : '#38bdf8'; ctx.lineWidth = 1.6;
+          ctx.strokeRect(x0, dataY, Math.max(4, xArr - x0), 22);
+
+          ctx.fillStyle = '#e2e8f0'; ctx.font = '10px monospace';
+          ctx.fillText(`Data Arrives: ${(tcq + p.tcomb).toFixed(1)} ns`, 20, dataY - 6);
+          ctx.fillStyle = violation ? '#fb7185' : '#34d399'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(violation ? 'TIMING VIOLATION!' : 'TIMING MET ✓', 20, h - 8);
+        }
+      },
+
+      // ===================== EXTRA NETWORK THEORY SIMS =====================
+      {
+        id: 'max-power-transfer',
+        subject: 'network',
+        title: 'Maximum Power Transfer Theorem',
+        keywords: 'maximum power transfer thevenin Rth RL efficiency 50% matching',
+        mathHtml: `${v('P')}<sub>L</sub> ${op('=')} ${frac(`${v('V')}<sub>Th</sub><sup>2</sup> ${v('R')}<sub>L</sub>`, `(${v('R')}<sub>Th</sub> ${op('+')} ${v('R')}<sub>L</sub>)<sup>2</sup>`)} &nbsp; ${op('|')} &nbsp; ${v('P')}<sub>max</sub> ${op('=')} ${frac(`${v('V')}<sub>Th</sub><sup>2</sup>`, `${num('4')}${v('R')}<sub>Th</sub>`)}`,
+        sliders: [
+          { key: 'Vth', label: 'Thevenin V_Th', min: 2, max: 24, step: 1, value: 12, unit: 'V' },
+          { key: 'Rth', label: 'Source R_Th', min: 10, max: 100, step: 5, value: 50, unit: 'Ω' },
+          { key: 'RL', label: 'Load R_L', min: 5, max: 200, step: 5, value: 50, unit: 'Ω' }
+        ],
+        compute(p) {
+          const PL = (p.Vth * p.Vth * p.RL) / Math.pow(p.Rth + p.RL, 2);
+          const eff = (p.RL / (p.Rth + p.RL)) * 100;
+          return {
+            primaryVal: PL,
+            primaryText: `P_L = ${PL.toFixed(2)} W`,
+            secondaryText: `Efficiency η = ${eff.toFixed(1)}%`,
+            targetUnit: 'W',
+            targetLabel: 'Load Power P_L'
+          };
+        },
+        mnemonic: '"Match the load (R_L = R_Th) to hit the peak — always at exactly 50% efficiency!"',
+        unitCheck: 'V²·Ω / Ω² = V²/Ω = Watts.',
+        intuition: 'If R_L → 0 (short), voltage across load is 0 so P_L = 0. If R_L → ∞ (open), current is 0 so P_L = 0. The peak sits right at R_L = R_Th.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 42, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxR = 200;
+          const pMax = (p.Vth * p.Vth) / (4 * p.Rth);
+          drawAxes(ctx, pad, pw, ph, 'RL (Ω)', 'PL (W)');
+
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let r = 2; r <= maxR; r += 2) {
+            const pl = (p.Vth * p.Vth * r) / Math.pow(p.Rth + r, 2);
+            const x = pad.l + (r / maxR) * pw;
+            const y = pad.t + ph - (pl / Math.max(0.01, pMax)) * (ph * 0.88);
+            r === 2 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Rth vertical peak marker
+          const xr = pad.l + (p.Rth / maxR) * pw;
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(xr, pad.t); ctx.lineTo(xr, pad.t + ph); ctx.stroke();
+          ctx.setLineDash([]);
+
+          const px = pad.l + (p.RL / maxR) * pw;
+          const py = pad.t + ph - (res.primaryVal / Math.max(0.01, pMax)) * (ph * 0.88);
+          drawGlowDot(ctx, px, py, '#f59e0b');
+          if (targetVal != null && targetVal <= pMax) {
+            const ty = pad.t + ph - (targetVal / Math.max(0.01, pMax)) * (ph * 0.88);
+            drawTargetLine(ctx, pad.l, ty, pad.l + pw, `Target ${targetVal.toFixed(2)} W`);
+          }
+        }
+      },
+      {
+        id: 'rlc-q-bw',
+        subject: 'network',
+        title: 'RLC Quality Factor (Q) & 3-dB Bandwidth',
+        keywords: 'quality factor Q selectivity bandwidth 3dB half power RLC filter',
+        mathHtml: `${v('Q')} ${op('=')} ${frac(num('1'), v('R'))}${sqrt(frac(v('L'), v('C')))} &nbsp; ${op('|')} &nbsp; ${v('BW')} ${op('=')} ${frac(`${v('f')}<sub>0</sub>`, v('Q'))}`,
+        sliders: [
+          { key: 'R', label: 'Resistance R', min: 5, max: 100, step: 5, value: 20, unit: 'Ω' },
+          { key: 'L', label: 'Inductance L', min: 5, max: 100, step: 5, value: 40, unit: 'mH' },
+          { key: 'C', label: 'Capacitance C', min: 1, max: 40, step: 1, value: 10, unit: 'µF' }
+        ],
+        compute(p) {
+          const Lh = p.L * 1e-3, Cf = p.C * 1e-6;
+          const Q = (1 / p.R) * Math.sqrt(Lh / Cf);
+          const f0 = 1 / (2 * Math.PI * Math.sqrt(Lh * Cf));
+          const bw = f0 / Q;
+          return {
+            primaryVal: Q,
+            primaryText: `Q = ${Q.toFixed(2)}`,
+            secondaryText: `BW = ${bw.toFixed(1)} Hz (f₀=${f0.toFixed(0)}Hz)`,
+            targetUnit: '',
+            targetLabel: 'Quality Factor Q'
+          };
+        },
+        mnemonic: '"High Q = Razor-Sharp Peak (narrow BW); Low Q = Flat Hill (wide BW)." Lower R means less damping and higher Q.',
+        unitCheck: '√(L/C) is in Ohms, divided by R (Ohms) → Q is dimensionless.',
+        intuition: 'Q measures energy stored per cycle divided by energy lost in R. Making R tiny creates a super-selective radio tuner.',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 38, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          drawAxes(ctx, pad, pw, ph, 'f / f₀', '|H(f)|');
+
+          // Normalized resonance curve vs u = f/f0 from 0.2 to 2.0
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let i = 0; i <= 120; i++) {
+            const u = 0.2 + (i / 120) * 1.8;
+            const mag = 1 / Math.sqrt(1 + Math.pow(res.primaryVal * (u - 1 / u), 2));
+            const x = pad.l + (i / 120) * pw;
+            const y = pad.t + ph - mag * ph * 0.9;
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // -3dB (0.707) line
+          const y3 = pad.t + ph - 0.707 * ph * 0.9;
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(pad.l, y3); ctx.lineTo(pad.l + pw, y3); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#fcd34d'; ctx.font = '10px monospace';
+          ctx.fillText(`-3 dB (0.707) · Q = ${res.primaryVal.toFixed(2)}`, pad.l + 6, y3 - 5);
+        }
+      },
+
+      // ===================== EXTRA EDC SIMS =====================
+      {
+        id: 'pn-depletion',
+        subject: 'edc',
+        title: 'PN Junction Built-in Potential & Depletion Width',
+        keywords: 'PN junction built-in potential Vbi depletion width doping NA ND reverse bias',
+        mathHtml: `${v('V')}<sub>bi</sub> ${op('=')} ${v('V')}<sub>T</sub> ln${frac(`${v('N')}<sub>A</sub>${v('N')}<sub>D</sub>`, `${v('n')}<sub>i</sub><sup>2</sup>`)} &nbsp; ${op('|')} &nbsp; ${v('x')}<sub>p</sub>${v('N')}<sub>A</sub> ${op('=')} ${v('x')}<sub>n</sub>${v('N')}<sub>D</sub>`,
+        sliders: [
+          { key: 'logNa', label: 'P-Doping log(N_A)', min: 15, max: 18, step: 0.5, value: 16, unit: '' },
+          { key: 'logNd', label: 'N-Doping log(N_D)', min: 15, max: 18, step: 0.5, value: 17, unit: '' },
+          { key: 'Vr', label: 'Reverse Bias V_R', min: 0, max: 12, step: 0.5, value: 2.0, unit: 'V' }
+        ],
+        compute(p) {
+          const Na = Math.pow(10, p.logNa), Nd = Math.pow(10, p.logNd), ni = 1.5e10;
+          const Vbi = 0.02585 * Math.log((Na * Nd) / (ni * ni));
+          // Width in micrometers (Si eps = 11.7 * 8.854e-14 F/cm, q = 1.6e-19 C)
+          const eps = 11.7 * 8.854e-14, q = 1.602e-19;
+          const W_um = Math.sqrt((2 * eps / q) * (1 / Na + 1 / Nd) * (Vbi + p.Vr)) * 1e4;
+          return {
+            primaryVal: W_um,
+            primaryText: `W = ${W_um.toFixed(3)} µm`,
+            secondaryText: `V_bi = ${Vbi.toFixed(2)} V`,
+            targetUnit: 'µm',
+            targetLabel: 'Depletion Width W'
+          };
+        },
+        mnemonic: '"Depletion digs deep into the lightly doped side" (x_p·N_A = x_n·N_D) to uncover equal total charge on both sides.',
+        unitCheck: 'V_T is in Volts, ln(cm⁻⁶/cm⁻⁶) is unitless → V_bi in Volts.',
+        intuition: 'Increasing reverse bias V_R widens W (∝ √(V_bi+V_R)), shrinking junction capacitance C_j = εA/W (how varactor diodes tune RF!).',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const Na = Math.pow(10, p.logNa), Nd = Math.pow(10, p.logNd);
+          const fracP = Nd / (Na + Nd), fracN = Na / (Na + Nd);
+          const jx = w * 0.5, top = 28, bh = h - 52;
+
+          // P-region & N-region background
+          ctx.fillStyle = 'rgba(244,63,94,0.12)'; ctx.fillRect(14, top, jx - 14, bh);
+          ctx.fillStyle = 'rgba(56,189,248,0.12)'; ctx.fillRect(jx, top, w - 14 - jx, bh);
+
+          // Depletion zone width proportional to W_um
+          const visW = Math.min(w * 0.72, Math.max(24, res.primaryVal * 110));
+          const wp = visW * fracP, wn = visW * fracN;
+          ctx.fillStyle = 'rgba(245,158,11,0.28)';
+          ctx.fillRect(jx - wp, top, wp + wn, bh);
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8;
+          ctx.strokeRect(jx - wp, top, wp + wn, bh);
+
+          // Metallurgical junction line
+          ctx.strokeStyle = '#f8fafc'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(jx, top - 6); ctx.lineTo(jx, top + bh + 6); ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#fb7185'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(`P-side (10^${p.logNa})`, 18, 18);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText(`N-side (10^${p.logNd})`, w - 122, 18);
+          ctx.fillStyle = '#fcd34d';
+          ctx.fillText(`xp:${(fracP * 100).toFixed(0)}% | xn:${(fracN * 100).toFixed(0)}%`, jx - 62, h - 8);
+        }
+      },
+      {
+        id: 'transconductance',
+        subject: 'edc',
+        title: 'Small-Signal Transconductance (g_m): BJT vs MOSFET',
+        keywords: 'transconductance gm BJT MOSFET IC VT Vov small signal gain efficiency',
+        mathHtml: `${v('g')}<sub>m,BJT</sub> ${op('=')} ${frac(`${v('I')}<sub>C</sub>`, `${v('V')}<sub>T</sub>`)} &nbsp; ${op('|')} &nbsp; ${v('g')}<sub>m,MOS</sub> ${op('=')} ${frac(`${num('2')}${v('I')}<sub>D</sub>`, `${v('V')}<sub>OV</sub>`)}`,
+        sliders: [
+          { key: 'I', label: 'Bias Current I', min: 0.2, max: 5.0, step: 0.2, value: 1.0, unit: 'mA' },
+          { key: 'Vov', label: 'MOS Overdrive V_OV', min: 0.1, max: 1.0, step: 0.05, value: 0.25, unit: 'V' }
+        ],
+        compute(p) {
+          const gmBjt = p.I / 0.02585; // mS
+          const gmMos = (2 * p.I) / p.Vov; // mS
+          return {
+            primaryVal: gmBjt,
+            primaryText: `BJT g_m = ${gmBjt.toFixed(1)} mS`,
+            secondaryText: `MOS g_m = ${gmMos.toFixed(1)} mS (BJT ${(gmBjt / gmMos).toFixed(1)}× higher)`,
+            targetUnit: 'mS',
+            targetLabel: 'BJT g_m'
+          };
+        },
+        mnemonic: '"BJT gets ~40 mS per mA (1/25mV); MOSFET gets 2/V_OV per mA" — BJT exponential law always wins g_m/I_D efficiency!',
+        unitCheck: 'mA / V = mS (milli-Siemens = 1/kΩ).',
+        intuition: 'Because BJT current is exponential in V_BE while MOSFET is quadratic in V_OV, BJTs convert tiny input voltage wiggles into much larger output current swings.',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 44, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxI = 5.0, maxGm = 200;
+          drawAxes(ctx, pad, pw, ph, 'Bias I (mA)', 'gm (mS)');
+
+          // BJT gm line (cyan)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(pad.l, pad.t + ph);
+          ctx.lineTo(pad.l + pw, pad.t + ph - Math.min(1, (maxI / 0.02585) / maxGm) * ph);
+          ctx.stroke();
+
+          // MOSFET gm line (amber)
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(pad.l, pad.t + ph);
+          ctx.lineTo(pad.l + pw, pad.t + ph - Math.min(1, ((2 * maxI) / p.Vov) / maxGm) * ph);
+          ctx.stroke();
+
+          const x = pad.l + (p.I / maxI) * pw;
+          drawGlowDot(ctx, x, pad.t + ph - Math.min(1, res.primaryVal / maxGm) * ph, '#38bdf8');
+          drawGlowDot(ctx, x, pad.t + ph - Math.min(1, ((2 * p.I) / p.Vov) / maxGm) * ph, '#f59e0b');
+          ctx.fillStyle = '#7dd3fc'; ctx.font = '10px monospace';
+          ctx.fillText('Cyan: BJT gm', pad.l + 8, pad.t + 14);
+          ctx.fillStyle = '#fcd34d';
+          ctx.fillText('Amber: MOSFET gm', pad.l + 8, pad.t + 28);
+        }
+      },
+
+      // ===================== EXTRA ANALOG & OP-AMP SIMS =====================
+      {
+        id: 'slew-rate-gbw',
+        subject: 'analog',
+        title: 'Op-Amp Slew Rate & Full-Power Bandwidth',
+        keywords: 'slew rate SR opamp distortion triangle wave full power bandwidth GBW',
+        mathHtml: `${v('SR')} ${op('=')} ${num('2')}π${v('f')}<sub>max</sub>${v('V')}<sub>p</sub> &nbsp; ${op('|')} &nbsp; ${v('f')}<sub>max</sub> ${op('=')} ${frac(v('SR'), `${num('2')}π${v('V')}<sub>p</sub>`)}`,
+        sliders: [
+          { key: 'SR', label: 'Slew Rate SR', min: 0.5, max: 15, step: 0.5, value: 3.0, unit: 'V/µs' },
+          { key: 'f', label: 'Signal Freq f', min: 10, max: 300, step: 10, value: 100, unit: 'kHz' },
+          { key: 'Vp', label: 'Peak V_p', min: 1, max: 10, step: 0.5, value: 5, unit: 'V' }
+        ],
+        compute(p) {
+          const fmaxKHz = (p.SR * 1e6) / (2 * Math.PI * p.Vp) / 1e3;
+          const slewing = p.f > fmaxKHz;
+          return {
+            primaryVal: fmaxKHz,
+            primaryText: `f_max = ${fmaxKHz.toFixed(1)} kHz`,
+            secondaryText: slewing ? '⚠ SLEW-LIMITED (Triangle!)' : '✓ Clean Sine Output',
+            targetUnit: 'kHz',
+            targetLabel: 'Full-Power BW f_max'
+          };
+        },
+        mnemonic: '"Max slope of a sine wave Vp·sin(2πft) is 2πf·Vp — if that exceeds SR, the output turns into a triangle!"',
+        unitCheck: '(V/µs) / V = 1/µs = MHz (÷2π for full-power sine frequency).',
+        intuition: 'Slew rate is set by how fast the op-amp\'s internal bias current can charge its compensation capacitor (SR = I_bias / C_c).',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const midY = h / 2, scaleY = (h * 0.38) / 10;
+          const periodUs = 1000 / p.f; // µs per cycle
+          const maxSlopePerPx = (p.SR * (2 * periodUs)) / (w - 20);
+
+          // Ideal sine (dashed amber)
+          ctx.strokeStyle = 'rgba(245,158,11,0.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let x = 10; x <= w - 10; x += 2) {
+            const ph = ((x - 10) / (w - 20)) * 4 * Math.PI;
+            const y = midY - p.Vp * Math.sin(ph) * scaleY;
+            x === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Slew-rate constrained output (cyan)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          let curV = 0;
+          for (let x = 10; x <= w - 10; x += 2) {
+            const ph = ((x - 10) / (w - 20)) * 4 * Math.PI;
+            const idealV = p.Vp * Math.sin(ph);
+            if (x === 10) curV = idealV;
+            else {
+              const dv = idealV - curV;
+              const maxDv = maxSlopePerPx * 2;
+              curV += Math.max(-maxDv, Math.min(maxDv, dv));
+            }
+            const y = midY - curV * scaleY;
+            x === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#fcd34d'; ctx.font = '10px monospace';
+          ctx.fillText('Dashed Amber: Ideal Sine', 12, 16);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText('Cyan: Actual Output', w - 122, 16);
+        }
+      },
+      {
+        id: 'neg-feedback',
+        subject: 'analog',
+        title: 'Negative Feedback Gain & Bandwidth Extension',
+        keywords: 'negative feedback Af beta desensitivity bandwidth GBW amplifier',
+        mathHtml: `${v('A')}<sub>f</sub> ${op('=')} ${frac(v('A'), `${num('1')} ${op('+')} ${v('A')}${v('β')}`)} &nbsp; ${op('|')} &nbsp; ${v('BW')}<sub>f</sub> ${op('=')} ${v('BW')}(${num('1')} ${op('+')} ${v('A')}${v('β')})`,
+        sliders: [
+          { key: 'A', label: 'Open-Loop A', min: 100, max: 2000, step: 100, value: 1000, unit: 'V/V' },
+          { key: 'beta', label: 'Feedback β', min: 0.005, max: 0.10, step: 0.005, value: 0.02, unit: '' },
+          { key: 'fH', label: 'Open-Loop f_H', min: 1, max: 20, step: 1, value: 5, unit: 'kHz' }
+        ],
+        compute(p) {
+          const D = 1 + p.A * p.beta;
+          const Af = p.A / D;
+          const fHf = p.fH * D;
+          return {
+            primaryVal: Af,
+            primaryText: `A_f = ${Af.toFixed(1)} V/V`,
+            secondaryText: `BW_f = ${fHf.toFixed(0)} kHz (D = ${D.toFixed(1)}×)`,
+            targetUnit: 'V/V',
+            targetLabel: 'Closed-Loop Gain A_f'
+          };
+        },
+        mnemonic: '"Trade Gain for Bandwidth 1-for-1": Dividing gain by D = (1 + Aβ) multiplies bandwidth by the exact same D, keeping GBW constant.',
+        unitCheck: 'A·β is dimensionless loop gain → Af has the same units as A, and BW_f stays in kHz.',
+        intuition: 'When Aβ ≫ 1, Af ≈ 1/β — gain depends ONLY on precision feedback resistors, not on drifting transistor parameters!',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 42, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          drawAxes(ctx, pad, pw, ph, 'log f', 'Gain (dB)');
+
+          const D = 1 + p.A * p.beta;
+          const maxDb = 70;
+          // Open-loop response (amber) vs Closed-loop (cyan) over log10(f_kHz) in [0..4]
+          const plotCurve = (gainLin, cornerKHz, color) => {
+            ctx.strokeStyle = color; ctx.lineWidth = 2.3;
+            ctx.beginPath();
+            for (let i = 0; i <= 100; i++) {
+              const f = Math.pow(10, (i / 100) * 4); // 1 kHz to 10 MHz
+              const mag = gainLin / Math.sqrt(1 + Math.pow(f / cornerKHz, 2));
+              const db = Math.max(0, 20 * Math.log10(Math.max(1, mag)));
+              const x = pad.l + (i / 100) * pw;
+              const y = pad.t + ph - (Math.min(maxDb, db) / maxDb) * ph;
+              i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          };
+          plotCurve(p.A, p.fH, 'rgba(245,158,11,0.75)');
+          plotCurve(p.A / D, p.fH * D, '#38bdf8');
+          ctx.fillStyle = '#fcd34d'; ctx.font = '10px monospace';
+          ctx.fillText('Amber: Open-Loop', pad.l + 8, pad.t + 14);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText('Cyan: Closed-Loop (Wider BW)', pad.l + 8, pad.t + 28);
+        }
+      },
+      {
+        id: 'rectifier-ripple',
+        subject: 'analog',
+        title: 'Full-Wave Rectifier & Capacitor Ripple Voltage',
+        keywords: 'rectifier full wave bridge ripple factor capacitor filter power supply Vdc',
+        mathHtml: `${v('V')}<sub>r,pp</sub> ${op('≈')} ${frac(`${v('I')}<sub>dc</sub>`, `${num('2')}${v('f')}<sub>in</sub>${v('C')}`)} &nbsp; ${op('|')} &nbsp; ${v('V')}<sub>dc</sub> ${op('≈')} ${v('V')}<sub>p</sub> ${op('−')} ${frac(`${v('V')}<sub>r,pp</sub>`, num('2'))}`,
+        sliders: [
+          { key: 'Idc', label: 'Load I_dc', min: 10, max: 300, step: 10, value: 100, unit: 'mA' },
+          { key: 'C', label: 'Filter Cap C', min: 100, max: 2200, step: 100, value: 400, unit: 'µF' },
+          { key: 'Vp', label: 'Peak V_p', min: 5, max: 24, step: 1, value: 12, unit: 'V' }
+        ],
+        compute(p) {
+          const fin = 50; // 50 Hz mains
+          const vrpp = Math.min(p.Vp, (p.Idc * 1e-3) / (2 * fin * p.C * 1e-6));
+          const vdc = Math.max(0, p.Vp - vrpp / 2);
+          return {
+            primaryVal: vrpp,
+            primaryText: `V_r,pp = ${vrpp.toFixed(2)} V`,
+            secondaryText: `V_dc = ${vdc.toFixed(2)} V (f_rip = 100 Hz)`,
+            targetUnit: 'V',
+            targetLabel: 'Ripple V_r,pp'
+          };
+        },
+        mnemonic: '"Full-wave doubles ripple frequency (2·f_in), cutting capacitor size in half!" Bigger C or smaller load current flattens DC.',
+        unitCheck: 'A / (Hz · F) = (C/s) / ((1/s)·(C/V)) = Volts.',
+        intuition: 'Between AC peaks, the capacitor drains linearly at slope I_dc/C. Larger C acts like a bigger water reservoir so voltage barely sags.',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const baseY = h - 22, scaleY = (h - 46) / 24;
+
+          // Raw rectified arches (faded amber)
+          ctx.strokeStyle = 'rgba(245,158,11,0.4)'; ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let x = 12; x <= w - 12; x += 2) {
+            const ph = ((x - 12) / (w - 24)) * 3 * Math.PI;
+            const vRect = p.Vp * Math.abs(Math.sin(ph));
+            const y = baseY - vRect * scaleY;
+            x === 12 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Smoothed capacitor ripple envelope (cyan)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          const vr = res.primaryVal;
+          for (let x = 12; x <= w - 12; x += 2) {
+            const tCycles = ((x - 12) / (w - 24)) * 3; // 3 half-cycles
+            const frac = (tCycles + 0.5) % 1;
+            const vArch = p.Vp * Math.abs(Math.sin(tCycles * Math.PI));
+            const vCap = Math.max(vArch, p.Vp - vr * frac);
+            const y = baseY - vCap * scaleY;
+            x === 12 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      },
+
+      // ===================== EXTRA DIGITAL & VLSI SIMS =====================
+      {
+        id: 'adc-sqnr',
+        subject: 'digital',
+        title: 'ADC Quantization Step (Δ) & SQNR',
+        keywords: 'ADC quantization step delta SQNR bits resolution 6.02n 1.76 dB',
+        mathHtml: `Δ ${op('=')} ${frac(`${v('V')}<sub>FS</sub>`, `${num('2')}<sup>${v('n')}</sup> ${op('−')} ${num('1')}`)} &nbsp; ${op('|')} &nbsp; <span class="var">SQNR</span> ${op('=')} ${num('6.02')}${v('n')} ${op('+')} ${num('1.76')} dB`,
+        sliders: [
+          { key: 'n', label: 'Bit Depth n', min: 2, max: 10, step: 1, value: 4, unit: 'bits' },
+          { key: 'Vfs', label: 'Full-Scale V_FS', min: 1, max: 10, step: 0.5, value: 5.0, unit: 'V' }
+        ],
+        compute(p) {
+          const levels = Math.pow(2, p.n);
+          const stepMv = (p.Vfs / (levels - 1)) * 1000;
+          const sqnr = 6.02 * p.n + 1.76;
+          return {
+            primaryVal: sqnr,
+            primaryText: `SQNR = ${sqnr.toFixed(1)} dB`,
+            secondaryText: `Δ = ${stepMv.toFixed(1)} mV (${levels} levels)`,
+            targetUnit: 'dB',
+            targetLabel: 'SQNR (dB)'
+          };
+        },
+        mnemonic: '"6 dB per bit!" Every +1 bit of ADC resolution halves the quantization step and adds +6.02 dB of dynamic range.',
+        unitCheck: 'V_FS / (2ⁿ − 1) gives Volts per LSB step; SQNR is a dB power ratio.',
+        intuition: 'At n = 2 bits (4 levels), the staircase barely resembles a sine wave. By n = 8 bits (256 levels), the staircase hugs the analog curve cleanly.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const midY = h / 2, amp = h * 0.36;
+          const levels = Math.min(64, Math.pow(2, p.n));
+
+          // Analog sine (amber)
+          ctx.strokeStyle = 'rgba(245,158,11,0.55)'; ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let x = 12; x <= w - 12; x += 2) {
+            const ph = ((x - 12) / (w - 24)) * 2 * Math.PI;
+            const y = midY - Math.sin(ph) * amp;
+            x === 12 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Quantized staircase (cyan)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let x = 12; x <= w - 12; x += 2) {
+            const ph = ((x - 12) / (w - 24)) * 2 * Math.PI;
+            const norm = (Math.sin(ph) + 1) / 2; // 0..1
+            const q = Math.round(norm * (levels - 1)) / (levels - 1);
+            const y = midY - (q * 2 - 1) * amp;
+            x === 12 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      },
+      {
+        id: 'cmos-power',
+        subject: 'digital',
+        title: 'CMOS Dynamic Switching Power',
+        keywords: 'CMOS VLSI dynamic power dissipation alpha CL VDD fclk quadratic',
+        mathHtml: `${v('P')}<sub>dyn</sub> ${op('=')} ${v('α')}${v('C')}<sub>L</sub>${v('V')}<sub>DD</sub><sup>2</sup>${v('f')}<sub>clk</sub>`,
+        sliders: [
+          { key: 'Vdd', label: 'Supply V_DD', min: 0.6, max: 3.3, step: 0.1, value: 1.2, unit: 'V' },
+          { key: 'fclk', label: 'Clock f_clk', min: 0.2, max: 4.0, step: 0.2, value: 2.0, unit: 'GHz' },
+          { key: 'CL', label: 'Load C_L', min: 1, max: 20, step: 1, value: 5, unit: 'pF' }
+        ],
+        compute(p) {
+          const alpha = 0.5;
+          const pMw = alpha * (p.CL * 1e-12) * p.Vdd * p.Vdd * (p.fclk * 1e9) * 1000;
+          return {
+            primaryVal: pMw,
+            primaryText: `P_dyn = ${pMw.toFixed(1)} mW`,
+            secondaryText: `α = 0.5 · V_DD² = ${(p.Vdd * p.Vdd).toFixed(2)} V²`,
+            targetUnit: 'mW',
+            targetLabel: 'Dynamic Power P_dyn'
+          };
+        },
+        mnemonic: '"Alpha-C-V-squared-f": Cutting V_DD in half slashes dynamic chip power by 4× (quadratic lever!).',
+        unitCheck: 'Farads × V² × Hz = Joules × (1/s) = Watts.',
+        intuition: 'Every 0→1 transition charges C_L from V_DD, storing ½C·V² and burning ½C·V² in the PMOS, then dumping the stored ½C·V² on 1→0.',
+        draw(ctx, w, h, p, res, targetVal) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 44, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxV = 3.3, maxP = 250;
+          drawAxes(ctx, pad, pw, ph, 'VDD (V)', 'P (mW)');
+
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let vx = 0.2; vx <= maxV; vx += 0.1) {
+            const pmw = 0.5 * p.CL * 1e-12 * vx * vx * p.fclk * 1e9 * 1000;
+            const x = pad.l + (vx / maxV) * pw;
+            const y = pad.t + ph - (Math.min(maxP, pmw) / maxP) * ph;
+            vx === 0.2 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          const px = pad.l + (p.Vdd / maxV) * pw;
+          const py = pad.t + ph - (Math.min(maxP, res.primaryVal) / maxP) * ph;
+          drawGlowDot(ctx, px, py, '#f59e0b');
+          if (targetVal != null && targetVal <= maxP) {
+            const ty = pad.t + ph - (targetVal / maxP) * ph;
+            drawTargetLine(ctx, pad.l, ty, pad.l + pw, `Target ${targetVal.toFixed(1)} mW`);
+          }
+        }
+      },
+
+      // ===================== EXTRA SIGNALS & SYSTEMS SIM =====================
+      {
+        id: 'laplace-poles',
+        subject: 'signals',
+        title: 'Laplace s-Plane Poles, Damping & Stability',
+        keywords: 'laplace s-plane pole stability LHP RHP sigma omega decay growth',
+        mathHtml: `${v('x')}(${v('t')}) ${op('=')} ${v('e')}<sup>${v('σ')}${v('t')}</sup> cos(${v('ω')}<sub>d</sub>${v('t')}) &nbsp; ${op('|')} &nbsp; ${v('s')} ${op('=')} ${v('σ')} ${op('±')} ${v('j')}${v('ω')}<sub>d</sub>`,
+        sliders: [
+          { key: 'sigma', label: 'Real Part σ', min: -3.0, max: 1.5, step: 0.25, value: -1.0, unit: '' },
+          { key: 'wd', label: 'Imag Freq ω_d', min: 0, max: 12, step: 1, value: 6, unit: 'rad/s' }
+        ],
+        compute(p) {
+          const status = p.sigma < 0 ? 'STABLE (LHP Decay)' : (p.sigma === 0 ? 'MARGINAL (jω Axis)' : '⚠ UNSTABLE (RHP Blowup!)');
+          return {
+            primaryVal: p.sigma,
+            primaryText: `s = ${p.sigma.toFixed(2)} ± j${p.wd}`,
+            secondaryText: status,
+            targetUnit: '',
+            targetLabel: 'Real Part σ'
+          };
+        },
+        mnemonic: '"Left is Life (decaying/stable), Right is Riot (exploding/unstable), jω-axis is pure oscillation."',
+        unitCheck: 'σ (1/s) × t (s) is dimensionless; ω_d (rad/s) sets oscillation frequency.',
+        intuition: 'Moving poles further left speeds up decay; moving poles further up/down makes the signal oscillate faster.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          // Left 35%: s-plane; Right 65%: time waveform
+          const splitX = w * 0.36;
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(splitX, 8); ctx.lineTo(splitX, h - 8); ctx.stroke();
+
+          // s-plane axes
+          const sOx = splitX * 0.62, sOy = h * 0.5;
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(10, sOy); ctx.lineTo(splitX - 10, sOy);
+          ctx.moveTo(sOx, 16); ctx.lineTo(sOx, h - 16);
+          ctx.stroke();
+
+          // Pole X markers
+          const px = sOx + (p.sigma / 3.5) * (splitX * 0.45);
+          const pyOff = (p.wd / 14) * (h * 0.38);
+          const poleCol = p.sigma < 0 ? '#10b981' : (p.sigma === 0 ? '#f59e0b' : '#f43f5e');
+          [sOy - pyOff, sOy + pyOff].forEach(py => drawGlowDot(ctx, px, py, poleCol, 4.5));
+
+          // Time-domain waveform
+          const midY = h * 0.5, amp = h * 0.32;
+          ctx.strokeStyle = poleCol; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let x = splitX + 12; x <= w - 12; x += 2) {
+            const t = ((x - (splitX + 12)) / (w - splitX - 24)) * 3.0;
+            const env = Math.min(2.2, Math.exp(p.sigma * t));
+            const val = env * Math.cos(p.wd * t);
+            const y = midY - Math.max(-1.3, Math.min(1.3, val)) * amp;
+            x === splitX + 12 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+          ctx.fillText('s-Plane', 12, 16);
+          ctx.fillText('Time Response x(t)', splitX + 14, 16);
+        }
+      },
+
+      // ===================== CONTROL SYSTEMS SIMS (4) =====================
+      {
+        id: 'second-order-step',
+        subject: 'control',
+        title: '2nd-Order Step Response (ζ, ω_n & Overshoot)',
+        keywords: 'control second order damping ratio zeta omega natural frequency overshoot settling time',
+        mathHtml: `${v('T')}(${v('s')}) ${op('=')} ${frac(`${v('ω')}<sub>n</sub><sup>2</sup>`, `${v('s')}<sup>2</sup> ${op('+')} ${num('2')}${v('ζ')}${v('ω')}<sub>n</sub>${v('s')} ${op('+')} ${v('ω')}<sub>n</sub><sup>2</sup>`)} &nbsp; ${op('|')} &nbsp; %${v('M')}<sub>p</sub> ${op('=')} ${num('100')}${v('e')}<sup>−πζ/√(1−ζ²)</sup>`,
+        sliders: [
+          { key: 'zeta', label: 'Damping ζ', min: 0.05, max: 1.8, step: 0.05, value: 0.35, unit: '' },
+          { key: 'wn', label: 'Nat. Freq ω_n', min: 1.0, max: 10.0, step: 0.5, value: 4.0, unit: 'rad/s' }
+        ],
+        compute(p) {
+          const mp = p.zeta < 1 ? 100 * Math.exp((-Math.PI * p.zeta) / Math.sqrt(1 - p.zeta * p.zeta)) : 0;
+          const ts = p.zeta > 1
+            ? 4 / (p.wn * (p.zeta - Math.sqrt(p.zeta * p.zeta - 1)))
+            : 4 / (p.zeta * p.wn);
+          const regime = p.zeta < 1 ? 'Underdamped' : (p.zeta === 1 ? 'Critically Damped' : 'Overdamped');
+          return {
+            primaryVal: mp,
+            primaryText: `%Mp = ${mp.toFixed(1)}%`,
+            secondaryText: `${regime} · ts ≈ ${ts.toFixed(2)} s`,
+            targetUnit: '%',
+            targetLabel: 'Percent Overshoot %Mp'
+          };
+        },
+        mnemonic: '"ζ sets the shape (overshoot), ω_n sets the speed." ζ < 1 rings, ζ = 1 is fastest with zero overshoot, ζ > 1 is sluggish.',
+        unitCheck: 'ζ is dimensionless; ω_n is rad/s → settling time 4/(ζ·ω_n) is in seconds.',
+        intuition: 'Imagine a car shock absorber: low ζ bounces repeatedly after a bump; ζ = 1 snaps smoothly to rest without bouncing.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 38, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxT = 6.0, maxY = 1.9;
+          drawAxes(ctx, pad, pw, ph, 'Time (s)', 'y(t)');
+
+          // Unit step reference line y = 1.0
+          const y1 = pad.t + ph - (1.0 / maxY) * ph;
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(pad.l, y1); ctx.lineTo(pad.l + pw, y1); ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let i = 0; i <= 140; i++) {
+            const t = (i / 140) * maxT;
+            let yt = 1;
+            if (p.zeta < 0.999) {
+              const wd = p.wn * Math.sqrt(1 - p.zeta * p.zeta);
+              const phi = Math.acos(p.zeta);
+              yt = 1 - (Math.exp(-p.zeta * p.wn * t) / Math.sqrt(1 - p.zeta * p.zeta)) * Math.sin(wd * t + phi);
+            } else if (Math.abs(p.zeta - 1) <= 0.02) {
+              yt = 1 - Math.exp(-p.wn * t) * (1 + p.wn * t);
+            } else {
+              const s1 = p.wn * (p.zeta - Math.sqrt(p.zeta * p.zeta - 1));
+              const s2 = p.wn * (p.zeta + Math.sqrt(p.zeta * p.zeta - 1));
+              yt = 1 - (s2 * Math.exp(-s1 * t) - s1 * Math.exp(-s2 * t)) / (s2 - s1);
+            }
+            const x = pad.l + (t / maxT) * pw;
+            const y = pad.t + ph - (Math.max(0, Math.min(maxY, yt)) / maxY) * ph;
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      },
+      {
+        id: 'steady-state-error',
+        subject: 'control',
+        title: 'Steady-State Error & Error Constants (K_p, K_v)',
+        keywords: 'steady state error ess Kp Kv Ka unity feedback type 0 type 1 control',
+        mathHtml: `${v('e')}<sub>ss,step</sub> ${op('=')} ${frac(num('1'), `${num('1')} ${op('+')} ${v('K')}<sub>p</sub>`)} &nbsp; ${op('|')} &nbsp; ${v('e')}<sub>ss,ramp</sub> ${op('=')} ${frac(num('1'), `${v('K')}<sub>v</sub>`)}`,
+        sliders: [
+          { key: 'K', label: 'Loop Gain K', min: 1, max: 30, step: 1, value: 4, unit: '' },
+          { key: 'type', label: 'Type (0:Step, 1:Ramp)', min: 0, max: 1, step: 1, value: 0, unit: '' }
+        ],
+        compute(p) {
+          const ess = p.type === 0 ? 1 / (1 + p.K) : 1 / p.K;
+          return {
+            primaryVal: ess,
+            primaryText: `e_ss = ${ess.toFixed(3)}`,
+            secondaryText: p.type === 0 ? `Type-0 Step (K_p=${p.K})` : `Type-1 Ramp (K_v=${p.K})`,
+            targetUnit: '',
+            targetLabel: 'Steady-State Error e_ss'
+          };
+        },
+        mnemonic: '"Add an integrator (1/s) to erase error!" Type-0 has finite step error; Type-1 has ZERO step error and finite ramp error.',
+        unitCheck: 'Gain constants K_p (unitless) and K_v (1/s) determine final tracking gap.',
+        intuition: 'Cranking up loop gain K shrinks steady-state error, but too much K can push closed-loop poles toward instability.',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 38, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          drawAxes(ctx, pad, pw, ph, 'Time', 'Output');
+
+          // Reference input (amber)
+          ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          if (p.type === 0) {
+            const yRef = pad.t + ph * 0.22;
+            ctx.moveTo(pad.l, yRef); ctx.lineTo(pad.l + pw, yRef);
+          } else {
+            ctx.moveTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph * 0.15);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Plant output (cyan)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let i = 0; i <= 100; i++) {
+            const t = (i / 100) * 5;
+            const x = pad.l + (i / 100) * pw;
+            let y;
+            if (p.type === 0) {
+              const target = 1 - res.primaryVal;
+              const val = target * (1 - Math.exp(-t * 1.6));
+              y = pad.t + ph - val * (ph * 0.78);
+            } else {
+              const ref = (i / 100) * 0.85;
+              const lag = Math.min(0.45, res.primaryVal * 0.35) * (1 - Math.exp(-t * 1.5));
+              y = pad.t + ph - Math.max(0, ref - lag) * ph;
+            }
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#fcd34d'; ctx.font = '10px monospace';
+          ctx.fillText(`Steady-state gap = ${res.primaryVal.toFixed(3)}`, pad.l + 8, pad.t + 14);
+        }
+      },
+      {
+        id: 'bode-margins',
+        subject: 'control',
+        title: 'Bode Plot Gain Margin (GM) & Phase Margin (PM)',
+        keywords: 'bode plot gain margin phase margin crossover stability frequency response control',
+        mathHtml: `<span class="var">PM</span> ${op('=')} ${num('180°')} ${op('+')} ∠${v('G')}(${v('jω')}<sub>gc</sub>) &nbsp; ${op('|')} &nbsp; <span class="var">GM</span> ${op('=')} ${op('−')}${num('20')} log<sub>10</sub>|${v('G')}(${v('jω')}<sub>pc</sub>)|`,
+        sliders: [
+          { key: 'K', label: 'Loop Gain K', min: 1, max: 25, step: 1, value: 6, unit: '' },
+          { key: 'wp', label: 'Pole Corner ω_p', min: 1, max: 8, step: 0.5, value: 3.0, unit: 'rad/s' }
+        ],
+        compute(p) {
+          // 3-pole plant G(s) = K / (1 + s/wp)^3 -> phase crosses -180 at w_pc = sqrt(3)*wp where |G| = K/8
+          const gmDb = -20 * Math.log10(p.K / 8);
+          // Gain crossover |G| = 1 -> 1 + (w/wp)^2 = K^(2/3)
+          const k23 = Math.pow(p.K, 2 / 3);
+          let pmDeg = 180;
+          if (k23 > 1) {
+            const wgc = p.wp * Math.sqrt(k23 - 1);
+            const ph = -3 * Math.atan(wgc / p.wp) * (180 / Math.PI);
+            pmDeg = 180 + ph;
+          }
+          const marginal = Math.abs(gmDb) < 0.05;
+          const stable = gmDb > 0.05 && pmDeg > 0.05;
+          return {
+            primaryVal: pmDeg,
+            primaryText: `PM = ${pmDeg.toFixed(1)}°`,
+            secondaryText: stable
+              ? `✓ STABLE · GM = +${gmDb.toFixed(1)} dB`
+              : (marginal ? '⚡ MARGINAL (GM = 0 dB)' : `⚠ UNSTABLE · GM = ${gmDb.toFixed(1)} dB`),
+            targetUnit: '°',
+            targetLabel: 'Phase Margin PM'
+          };
+        },
+        mnemonic: '"Stay above 0 dB and −180°!" Positive GM & PM mean stability; ω_gc must occur BEFORE ω_pc.',
+        unitCheck: 'GM is in dB; PM is in degrees (how much extra phase lag the loop can tolerate before oscillating).',
+        intuition: 'For a 3-pole system K/(1+s/ω_p)³, phase hits −180° at √3·ω_p where attenuation is 1/8 — so K = 8 is the exact stability cliff!',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 42, r: 14, t: 16, b: 24 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          drawAxes(ctx, pad, pw, ph, 'log ω', 'dB / Deg');
+
+          // 0 dB line (middle)
+          const y0 = pad.t + ph * 0.5;
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(pad.l + pw, y0); ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Magnitude curve (Cyan) from w = 0.2 to 50 rad/s
+          ctx.strokeStyle = res.primaryVal > 0 ? '#38bdf8' : '#f43f5e'; ctx.lineWidth = 2.3;
+          ctx.beginPath();
+          for (let i = 0; i <= 100; i++) {
+            const om = Math.pow(10, -0.7 + (i / 100) * 2.4);
+            const mag = p.K / Math.pow(1 + Math.pow(om / p.wp, 2), 1.5);
+            const db = 20 * Math.log10(Math.max(1e-4, mag));
+            const x = pad.l + (i / 100) * pw;
+            const y = y0 - (Math.max(-40, Math.min(40, db)) / 40) * (ph * 0.45);
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // Phase curve (Amber, 0 to -270 deg mapped across panel)
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let i = 0; i <= 100; i++) {
+            const om = Math.pow(10, -0.7 + (i / 100) * 2.4);
+            const deg = -3 * Math.atan(om / p.wp) * (180 / Math.PI);
+            const x = pad.l + (i / 100) * pw;
+            const y = pad.t + (-deg / 270) * ph;
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      },
+      {
+        id: 'root-locus',
+        subject: 'control',
+        title: 'Root Locus Breakaway & Closed-Loop Poles',
+        keywords: 'root locus asymptotes centroid breakaway poles s-plane gain K control',
+        mathHtml: `${v('σ')}<sub>a</sub> ${op('=')} ${frac(`Σ${v('p')}<sub>i</sub> ${op('−')} Σ${v('z')}<sub>i</sub>`, `${v('P')} ${op('−')} ${v('Z')}`)} &nbsp; ${op('|')} &nbsp; ${v('φ')}<sub>a</sub> ${op('=')} ${frac(`(${num('2')}${v('k')}${op('+')}${num('1')})${num('180°')}`, `${v('P')} ${op('−')} ${v('Z')}`)}`,
+        sliders: [
+          { key: 'p1', label: 'Pole −p₁', min: 1, max: 6, step: 0.5, value: 1.5, unit: '' },
+          { key: 'p2', label: 'Pole −p₂', min: 2, max: 10, step: 0.5, value: 5.5, unit: '' },
+          { key: 'K', label: 'Gain K', min: 0, max: 30, step: 1, value: 8, unit: '' }
+        ],
+        compute(p) {
+          const centroid = -(p.p1 + p.p2) / 2;
+          // Roots of (s+p1)(s+p2) + K = s^2 + (p1+p2)s + (p1*p2 + K) = 0
+          const b = p.p1 + p.p2, c = p.p1 * p.p2 + p.K;
+          const disc = b * b - 4 * c;
+          const poleStr = disc >= 0
+            ? `s = ${((-b + Math.sqrt(disc)) / 2).toFixed(2)}, ${((-b - Math.sqrt(disc)) / 2).toFixed(2)}`
+            : `s = ${centroid.toFixed(2)} ± j${(Math.sqrt(-disc) / 2).toFixed(2)}`;
+          return {
+            primaryVal: centroid,
+            primaryText: `σ_a = ${centroid.toFixed(2)}`,
+            secondaryText: poleStr,
+            targetUnit: '',
+            targetLabel: 'Centroid σ_a'
+          };
+        },
+        mnemonic: '"Poles are born at open-loop X\'s (K=0) and die at O\'s (K→∞)." Two real poles meet at their midpoint and split vertically at ±90°.',
+        unitCheck: 'Centroid σ_a has units of rad/s (real axis location in the s-plane).',
+        intuition: 'As gain K increases from 0, the two real poles rush toward each other, collide at the breakaway point, and shoot into complex oscillatory conjugates.',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const ox = w * 0.85, oy = h * 0.5;
+          const sx = (w * 0.72) / 11, sy = (h * 0.42) / 7;
+
+          // Axes
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(12, oy); ctx.lineTo(w - 10, oy);
+          ctx.moveTo(ox, 12); ctx.lineTo(ox, h - 12);
+          ctx.stroke();
+
+          // Root locus path (real segment + vertical asymptote)
+          const x1 = ox - p.p1 * sx, x2 = ox - p.p2 * sx, xc = ox + res.primaryVal * sx;
+          ctx.strokeStyle = 'rgba(56,189,248,0.55)'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.min(x1, x2), oy); ctx.lineTo(Math.max(x1, x2), oy);
+          ctx.moveTo(xc, 14); ctx.lineTo(xc, h - 14);
+          ctx.stroke();
+
+          // Current closed-loop poles for Gain K
+          const b = p.p1 + p.p2, c = p.p1 * p.p2 + p.K;
+          const disc = b * b - 4 * c;
+          if (disc >= 0) {
+            drawGlowDot(ctx, ox + ((-b + Math.sqrt(disc)) / 2) * sx, oy, '#f59e0b');
+            drawGlowDot(ctx, ox + ((-b - Math.sqrt(disc)) / 2) * sx, oy, '#f59e0b');
+          } else {
+            const im = Math.sqrt(-disc) / 2;
+            drawGlowDot(ctx, xc, oy - im * sy, '#f59e0b');
+            drawGlowDot(ctx, xc, oy + im * sy, '#f59e0b');
+          }
+          ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+          ctx.fillText('s-Plane Root Locus (Amber = Closed-Loop Poles)', 12, 16);
+        }
+      },
+
+      // ===================== EXTRA COMMUNICATION SYSTEMS SIMS =====================
+      {
+        id: 'friis-noise-figure',
+        subject: 'comms',
+        title: 'Friis Cascaded Noise Figure (RF Receiver)',
+        keywords: 'friis noise figure NF LNA receiver cascade thermal kTB sensitivity',
+        mathHtml: `${v('F')}<sub>tot</sub> ${op('=')} ${v('F')}<sub>1</sub> ${op('+')} ${frac(`${v('F')}<sub>2</sub> ${op('−')} ${num('1')}`, `${v('G')}<sub>1</sub>`)}`,
+        sliders: [
+          { key: 'nf1', label: 'LNA NF₁', min: 0.5, max: 8.0, step: 0.5, value: 1.5, unit: 'dB' },
+          { key: 'g1', label: 'LNA Gain G₁', min: 0, max: 30, step: 2, value: 16, unit: 'dB' },
+          { key: 'nf2', label: 'Stage-2 NF₂', min: 2, max: 16, step: 1, value: 10, unit: 'dB' }
+        ],
+        compute(p) {
+          const F1 = Math.pow(10, p.nf1 / 10);
+          const G1 = Math.pow(10, p.g1 / 10);
+          const F2 = Math.pow(10, p.nf2 / 10);
+          const Ftot = F1 + (F2 - 1) / G1;
+          const nfTot = 10 * Math.log10(Ftot);
+          return {
+            primaryVal: nfTot,
+            primaryText: `NF_tot = ${nfTot.toFixed(2)} dB`,
+            secondaryText: `F_tot = ${Ftot.toFixed(2)}× (Linear)`,
+            targetUnit: 'dB',
+            targetLabel: 'Total Noise Figure'
+          };
+        },
+        mnemonic: '"Put your Low-Noise, High-Gain LNA FIRST!" G₁ sits in the denominator, crushing noise from every downstream stage.',
+        unitCheck: 'ALWAYS convert dB to linear ratios (10^(dB/10)) before using Friis, then convert back with 10·log₁₀(F_tot)!',
+        intuition: 'If Stage-1 is a lossy cable (G₁ < 1), it amplifies Stage-2 noise. A 20 dB (100×) LNA divides Stage-2 noise by 100!',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const F1 = Math.pow(10, p.nf1 / 10), G1 = Math.pow(10, p.g1 / 10), F2 = Math.pow(10, p.nf2 / 10);
+          const contrib1 = F1, contrib2 = (F2 - 1) / G1;
+          const total = contrib1 + contrib2;
+
+          // Two stage blocks at top
+          const yB = 26, bw = w * 0.28, bh = 38;
+          ctx.fillStyle = 'rgba(56,189,248,0.16)'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
+          ctx.fillRect(w * 0.12, yB, bw, bh); ctx.strokeRect(w * 0.12, yB, bw, bh);
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 10px monospace';
+          ctx.fillText(`LNA: NF=${p.nf1}dB`, w * 0.14, yB + 16);
+          ctx.fillText(`Gain=${p.g1}dB`, w * 0.14, yB + 30);
+
+          ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(w * 0.12 + bw, yB + 19); ctx.lineTo(w * 0.58, yB + 19); ctx.stroke();
+
+          ctx.fillStyle = 'rgba(245,158,11,0.16)'; ctx.strokeStyle = '#f59e0b';
+          ctx.fillRect(w * 0.58, yB, bw, bh); ctx.strokeRect(w * 0.58, yB, bw, bh);
+          ctx.fillStyle = '#fcd34d';
+          ctx.fillText(`MIXER/IF`, w * 0.60, yB + 16);
+          ctx.fillText(`NF=${p.nf2}dB`, w * 0.60, yB + 30);
+
+          // Stacked noise contribution bar at bottom
+          const bx = 24, barW = w - 48, by = h - 54, barH = 24;
+          const w1 = (contrib1 / total) * barW;
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx, by, w1, barH);
+          ctx.fillStyle = '#f59e0b'; ctx.fillRect(bx + w1, by, barW - w1, barH);
+          ctx.fillStyle = '#e2e8f0'; ctx.font = '10px monospace';
+          ctx.fillText(`Stage-1 share: ${((contrib1 / total) * 100).toFixed(0)}% | Stage-2 share: ${((contrib2 / total) * 100).toFixed(0)}%`, bx, by - 8);
+        }
+      },
+      {
+        id: 'bpsk-ber',
+        subject: 'comms',
+        title: 'Digital Modulation BER (BPSK/QPSK vs BFSK)',
+        keywords: 'BPSK QPSK BFSK BER bit error rate Eb/N0 Q-function digital modulation',
+        mathHtml: `${v('P')}<sub>e,BPSK</sub> ${op('=')} ${v('Q')}(${sqrt(frac(`${num('2')}${v('E')}<sub>b</sub>`, `${v('N')}<sub>0</sub>`))}) &nbsp; ${op('|')} &nbsp; ${v('P')}<sub>e,BFSK</sub> ${op('=')} ${v('Q')}(${sqrt(frac(`${v('E')}<sub>b</sub>`, `${v('N')}<sub>0</sub>`))})`,
+        sliders: [
+          { key: 'ebn0', label: 'E_b / N₀', min: 0, max: 11, step: 0.5, value: 6.0, unit: 'dB' }
+        ],
+        compute(p) {
+          const erfcApprox = (x) => {
+            const t = 1 / (1 + 0.5 * Math.abs(x));
+            const tau = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+            return x >= 0 ? tau : 2 - tau;
+          };
+          const Qfn = (z) => 0.5 * erfcApprox(z / Math.SQRT2);
+          const lin = Math.pow(10, p.ebn0 / 10);
+          const peBpsk = Qfn(Math.sqrt(2 * lin));
+          const peFsk = Qfn(Math.sqrt(lin));
+          return {
+            primaryVal: -Math.log10(Math.max(1e-12, peBpsk)),
+            primaryText: `BPSK BER = ${peBpsk.toExponential(1)}`,
+            secondaryText: `BFSK BER = ${peFsk.toExponential(1)}`,
+            targetUnit: '-log10(BER)',
+            targetLabel: 'BPSK −log₁₀(BER)'
+          };
+        },
+        mnemonic: '"BPSK beats coherent BFSK by exactly 3 dB (factor of 2 inside √)" — antipodal (+1/−1) signals sit √2× farther apart than orthogonal ones!',
+        unitCheck: 'E_b/N₀ is dimensionless energy-per-bit to noise-density ratio; Q(x) is a probability in [0, 0.5].',
+        intuition: 'Because BER drops like a waterfall (exponentially) with E_b/N₀, just +2 dB of extra link margin can slash bit errors by 100×.',
+        draw(ctx, w, h, p) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 44, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          drawAxes(ctx, pad, pw, ph, 'Eb/N0 (dB)', 'log BER');
+
+          const erfcApprox = (x) => {
+            const t = 1 / (1 + 0.5 * Math.abs(x));
+            return t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+          };
+          const Qfn = (z) => 0.5 * erfcApprox(z / Math.SQRT2);
+          const maxDb = 11, minLog = -7;
+
+          const drawBer = (mult, col) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 2.3;
+            ctx.beginPath();
+            for (let db = 0; db <= maxDb; db += 0.25) {
+              const pe = Math.max(1e-7, Qfn(Math.sqrt(mult * Math.pow(10, db / 10))));
+              const lp = Math.log10(pe);
+              const x = pad.l + (db / maxDb) * pw;
+              const y = pad.t + ((0 - lp) / (0 - minLog)) * ph;
+              db === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          };
+          drawBer(2, '#38bdf8');
+          drawBer(1, '#f59e0b');
+
+          const x = pad.l + (p.ebn0 / maxDb) * pw;
+          const lin = Math.pow(10, p.ebn0 / 10);
+          const yB = pad.t + ((0 - Math.log10(Math.max(1e-7, Qfn(Math.sqrt(2 * lin))))) / 7) * ph;
+          drawGlowDot(ctx, x, yB, '#38bdf8');
+          ctx.fillStyle = '#7dd3fc'; ctx.font = '10px monospace';
+          ctx.fillText('Cyan: BPSK/QPSK  |  Amber: BFSK (+3dB worse)', pad.l + 6, pad.t + 14);
+        }
+      },
+
+      // ===================== EXTRA EMFT SIMS =====================
+      {
+        id: 'quarter-wave',
+        subject: 'emft',
+        title: 'Quarter-Wave (λ/4) Impedance Transformer',
+        keywords: 'quarter wave transformer impedance matching Zq geometric mean transmission line EMFT',
+        mathHtml: `${v('Z')}<sub>q</sub> ${op('=')} ${sqrt(`${v('Z')}<sub>0</sub>${v('Z')}<sub>L</sub>`)} &nbsp; ${op('|')} &nbsp; ${v('Z')}<sub>in</sub> ${op('=')} ${frac(`${v('Z')}<sub>q</sub><sup>2</sup>`, `${v('Z')}<sub>L</sub>`)}`,
+        sliders: [
+          { key: 'Z0', label: 'Feed Line Z₀', min: 25, max: 100, step: 5, value: 50, unit: 'Ω' },
+          { key: 'ZL', label: 'Load Z_L', min: 15, max: 250, step: 5, value: 100, unit: 'Ω' },
+          { key: 'frat', label: 'Freq Ratio f/f₀', min: 0.4, max: 1.6, step: 0.05, value: 1.0, unit: '' }
+        ],
+        compute(p) {
+          const Zq = Math.sqrt(p.Z0 * p.ZL);
+          // Input reflection at f/f0 where electrical length theta = (pi/2)*(f/f0)
+          const th = (Math.PI / 2) * p.frat;
+          const tanTh = Math.tan(th);
+          // Complex Zin = Zq * (ZL + j Zq tanTh) / (Zq + j ZL tanTh)
+          let absGamma = 0;
+          if (Math.abs(Math.cos(th)) < 1e-4) {
+            absGamma = 0;
+          } else {
+            const numRe = Zq * p.ZL, numIm = Zq * Zq * tanTh;
+            const denRe = Zq, denIm = p.ZL * tanTh;
+            const d2 = denRe * denRe + denIm * denIm;
+            const zinRe = (numRe * denRe + numIm * denIm) / d2;
+            const zinIm = (numIm * denRe - numRe * denIm) / d2;
+            const gNum = Math.hypot(zinRe - p.Z0, zinIm);
+            const gDen = Math.hypot(zinRe + p.Z0, zinIm);
+            absGamma = gNum / gDen;
+          }
+          return {
+            primaryVal: Zq,
+            primaryText: `Z_q = ${Zq.toFixed(1)} Ω`,
+            secondaryText: `|Γ| at ${p.frat.toFixed(2)}f₀ = ${absGamma.toFixed(3)}`,
+            targetUnit: 'Ω',
+            targetLabel: 'Transformer Z_q'
+          };
+        },
+        mnemonic: '"Geometric mean in the middle!" Z_q = √(Z₀·Z_L) gives a perfect zero-reflection notch right at f = f₀ (length = λ/4).',
+        unitCheck: '√(Ω · Ω) = Ω.',
+        intuition: 'Reflections from the front and back of the λ/4 section travel a ½-wavelength round-trip (180° out of phase) and cancel each other out!',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 42, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          drawAxes(ctx, pad, pw, ph, 'f / f₀', '|Γ|');
+
+          const Zq = res.primaryVal;
+          const calcG = (fr) => {
+            const th = (Math.PI / 2) * fr;
+            if (Math.abs(Math.cos(th)) < 1e-4) return 0;
+            const t = Math.tan(th);
+            const nR = Zq * p.ZL, nI = Zq * Zq * t, dR = Zq, dI = p.ZL * t, d2 = dR * dR + dI * dI;
+            const zR = (nR * dR + nI * dI) / d2, zI = (nI * dR - nR * dI) / d2;
+            return Math.hypot(zR - p.Z0, zI) / Math.hypot(zR + p.Z0, zI);
+          };
+
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let i = 0; i <= 120; i++) {
+            const fr = 0.4 + (i / 120) * 1.2;
+            const g = calcG(fr);
+            const x = pad.l + (i / 120) * pw;
+            const y = pad.t + ph - Math.min(1, g) * ph * 0.9;
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          const cx = pad.l + ((p.frat - 0.4) / 1.2) * pw;
+          const cy = pad.t + ph - Math.min(1, calcG(p.frat)) * ph * 0.9;
+          drawGlowDot(ctx, cx, cy, '#f59e0b');
+          ctx.fillStyle = '#34d399'; ctx.font = '10px monospace';
+          ctx.fillText('Zero-reflection notch at f/f₀ = 1.0', pad.l + 8, pad.t + 14);
+        }
+      },
+      {
+        id: 'waveguide-cutoff',
+        subject: 'emft',
+        title: 'Rectangular Waveguide Cutoff (TE₁₀) & λ_g',
+        keywords: 'waveguide TE10 cutoff frequency fc guide wavelength lambda_g microwave EMFT',
+        mathHtml: `${v('f')}<sub>c,10</sub> ${op('=')} ${frac(v('c'), `${num('2')}${v('a')}`)} &nbsp; ${op('|')} &nbsp; ${v('λ')}<sub>g</sub> ${op('=')} ${frac(v('λ'), sqrt(`${num('1')} ${op('−')} (${v('f')}<sub>c</sub>/${v('f')})<sup>2</sup>`))}`,
+        sliders: [
+          { key: 'a', label: 'Width a', min: 10, max: 40, step: 1, value: 23, unit: 'mm' },
+          { key: 'f', label: 'Freq f', min: 3.0, max: 18.0, step: 0.5, value: 10.0, unit: 'GHz' }
+        ],
+        compute(p) {
+          const fc = 300 / (2 * p.a); // GHz (since c = 300 mm*GHz)
+          const prop = p.f > fc;
+          const lam0 = 300 / p.f; // mm
+          const lamG = prop ? lam0 / Math.sqrt(1 - Math.pow(fc / p.f, 2)) : Infinity;
+          return {
+            primaryVal: fc,
+            primaryText: `f_c = ${fc.toFixed(2)} GHz`,
+            secondaryText: prop ? `λ_g = ${lamG.toFixed(1)} mm (Propagates)` : '⚠ EVANESCENT (f < f_c!)',
+            targetUnit: 'GHz',
+            targetLabel: 'Cutoff Freq f_c'
+          };
+        },
+        mnemonic: '"Half a wavelength must fit across the broad wall a" (a ≥ λ/2 → f_c = c / 2a). Waveguides act like high-pass filters!',
+        unitCheck: 'c = 300 mm·GHz → 300 / (2 · a_mm) gives f_c directly in GHz! (WR-90 X-band: a = 22.86 mm → f_c = 6.56 GHz.)',
+        intuition: 'Just above cutoff, waves bounce steeply off the sidewalls, stretching guide wavelength λ_g → ∞ and slowing group velocity v_g → 0.',
+        draw(ctx, w, h, p, res) {
+          drawGrid(ctx, w, h);
+          const pad = { l: 42, r: 16, t: 18, b: 26 };
+          const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+          const maxF = 18, fc = res.primaryVal;
+          drawAxes(ctx, pad, pw, ph, 'Freq (GHz)', 'λg (mm)');
+
+          // Evanescent cutoff zone shading
+          const xCut = pad.l + (Math.min(maxF, fc) / maxF) * pw;
+          ctx.fillStyle = 'rgba(244,63,94,0.16)';
+          ctx.fillRect(pad.l, pad.t, xCut - pad.l, ph);
+          ctx.strokeStyle = '#f43f5e'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(xCut, pad.t); ctx.lineTo(xCut, pad.t + ph); ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Guide wavelength curve (cyan) for f > fc
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          let started = false;
+          for (let fx = fc + 0.15; fx <= maxF; fx += 0.15) {
+            const lg = (300 / fx) / Math.sqrt(1 - Math.pow(fc / fx, 2));
+            const x = pad.l + (fx / maxF) * pw;
+            const y = pad.t + ph - (Math.min(120, lg) / 120) * ph;
+            if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          if (p.f > fc) {
+            const lgCur = (300 / p.f) / Math.sqrt(1 - Math.pow(fc / p.f, 2));
+            drawGlowDot(ctx, pad.l + (p.f / maxF) * pw, pad.t + ph - (Math.min(120, lgCur) / 120) * ph, '#f59e0b');
+          }
+          ctx.fillStyle = '#fb7185'; ctx.font = '10px monospace';
+          ctx.fillText('CUTOFF', pad.l + 6, pad.t + 14);
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 2. CANVAS DRAWING UTILITIES (Oscilloscope Graticule & Helpers)
+    // =========================================================================
+    function drawGrid(ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.lineWidth = 1;
+      const stepX = w / 8, stepY = h / 4;
+      for (let i = 1; i < 8; i++) {
+        ctx.beginPath(); ctx.moveTo(i * stepX, 0); ctx.lineTo(i * stepX, h); ctx.stroke();
+      }
+      for (let j = 1; j < 4; j++) {
+        ctx.beginPath(); ctx.moveTo(0, j * stepY); ctx.lineTo(w, j * stepY); ctx.stroke();
+      }
+    }
+
+    function drawAxes(ctx, pad, pw, ph, xLabel, yLabel) {
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, pad.t);
+      ctx.lineTo(pad.l, pad.t + ph);
+      ctx.lineTo(pad.l + pw, pad.t + ph);
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px monospace';
+      ctx.fillText(yLabel, 6, pad.t + 10);
+      ctx.fillText(xLabel, pad.l + pw - 50, pad.t + ph + 18);
+    }
+
+    function drawGlowDot(ctx, x, y, color, r = 5) {
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawTargetLine(ctx, x1, y, x2, label) {
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#fcd34d';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(label, x1 + 6, Math.max(14, y - 5));
+      ctx.restore();
+    }
+
+    function renderCanvasHiDPI(canvas, drawFn) {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawFn(ctx, rect.width, rect.height);
+    }
+
+    // =========================================================================
+    // 3. STATE MANAGEMENT & LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'ece_formula_lab_v1';
+    const state = {
+      activeSubject: 'all',
+      searchQuery: '',
+      masteryFilter: 'all', // all | unmastered | mastered
+      mode: 'lab', // lab | quiz
+      mastered: {},
+      streak: 0,
+      bestStreak: 0,
+      params: {},
+      quiz: {
+        subMode: 'match', // match | tune
+        currentFormula: null,
+        params: {},
+        choices: [],
+        targetVal: null,
+        answered: false,
+        hintShown: false
+      }
+    };
+
+    // Initialize default slider params for every formula
+    FORMULAS.forEach(f => {
+      state.params[f.id] = {};
+      f.sliders.forEach(s => { state.params[f.id][s.key] = s.value; });
+    });
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          state.mastered = parsed.mastered || {};
+          state.streak = Number(parsed.streak) || 0;
+          state.bestStreak = Number(parsed.bestStreak) || 0;
+        }
+      } catch (_) {}
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          mastered: state.mastered,
+          streak: state.streak,
+          bestStreak: state.bestStreak
+        }));
+      } catch (_) {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        t.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+
+    // =========================================================================
+    // 4. RENDERING: SIDEBAR, TELEMETRY, AND FORMULA CARDS
+    // =========================================================================
+    function updateTelemetry() {
+      const total = FORMULAS.length;
+      const done = FORMULAS.filter(f => state.mastered[f.id]).length;
+      const pct = Math.round((done / total) * 100);
+
+      document.getElementById('streakDisplay').textContent = state.streak;
+      document.getElementById('bestStreakDisplay').textContent = state.bestStreak;
+      document.getElementById('masteryDisplay').textContent = `${done}/${total}`;
+      document.getElementById('masteryPctText').textContent = `${pct}%`;
+      document.getElementById('masteryProgressBar').style.width = `${pct}%`;
+      document.getElementById('totalCountBadge').textContent = `${total} sims`;
+    }
+
+    function renderSubjectNav() {
+      const nav = document.getElementById('subjectNav');
+      nav.innerHTML = SUBJECTS.map(sub => {
+        const count = sub.id === 'all' ? FORMULAS.length : FORMULAS.filter(f => f.subject === sub.id).length;
+        const mCount = sub.id === 'all'
+          ? FORMULAS.filter(f => state.mastered[f.id]).length
+          : FORMULAS.filter(f => f.subject === sub.id && state.mastered[f.id]).length;
+        const active = state.activeSubject === sub.id;
+        return `
+          <button
+            type="button"
+            data-subject="${sub.id}"
+            class="subject-btn shrink-0 lg:w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left text-xs sm:text-sm font-medium transition cursor-pointer border ${
+              active
+                ? 'bg-sky-500/15 border-sky-400/50 text-sky-200 shadow-sm'
+                : 'bg-transparent border-transparent text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
+            }"
+          >
+            <span class="flex items-center gap-2 truncate">
+              <span>${sub.icon}</span>
+              <span class="truncate">${sub.name}</span>
+            </span>
+            <span class="font-mono-num text-[11px] px-1.5 py-0.5 rounded ${active ? 'bg-sky-500/20 text-sky-300' : 'bg-slate-800 text-slate-400'}">
+              ${mCount}/${count}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function getFilteredFormulas() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return FORMULAS.filter(f => {
+        if (state.activeSubject !== 'all' && f.subject !== state.activeSubject) return false;
+        if (state.masteryFilter === 'mastered' && !state.mastered[f.id]) return false;
+        if (state.masteryFilter === 'unmastered' && state.mastered[f.id]) return false;
+        if (!q) return true;
+        const hay = `${f.title} ${f.keywords} ${f.mnemonic} ${f.unitCheck} ${f.intuition}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function renderFormulaGrid() {
+      const subObj = SUBJECTS.find(s => s.id === state.activeSubject) || SUBJECTS[0];
+      document.getElementById('activeSubjectHeading').textContent = `${subObj.icon} ${subObj.name}`;
+      document.getElementById('activeSubjectSubtitle').textContent = subObj.desc;
+
+      const list = getFilteredFormulas();
+      const grid = document.getElementById('formulaGrid');
+      const empty = document.getElementById('emptyState');
+
+      if (list.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = list.map(f => {
+        const p = state.params[f.id];
+        const res = f.compute(p);
+        const isMastered = !!state.mastered[f.id];
+        const subMeta = SUBJECTS.find(s => s.id === f.subject);
+
+        const slidersHtml = f.sliders.map(s => `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <label for="sl-${f.id}-${s.key}" class="text-slate-300 font-medium">${s.label}</label>
+              <span id="val-${f.id}-${s.key}" class="font-mono-num text-sky-300 font-semibold">${formatSliderVal(p[s.key], s)}</span>
+            </div>
+            <input
+              id="sl-${f.id}-${s.key}"
+              type="range"
+              class="scope-slider card-slider"
+              data-formula="${f.id}"
+              data-key="${s.key}"
+              min="${s.min}"
+              max="${s.max}"
+              step="${s.step}"
+              value="${p[s.key]}"
+            />
+          </div>
+        `).join('');
+
+        return `
+          <article class="rounded-2xl bg-slate-900/90 border ${isMastered ? 'border-emerald-500/40' : 'border-slate-800'} p-4 sm:p-5 flex flex-col gap-4 shadow-lg hover:border-slate-700 transition">
+            <!-- Card Header -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">${subMeta ? subMeta.short : ''}</span>
+                  ${isMastered ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Mastered</span>' : ''}
+                </div>
+                <h3 class="text-base font-bold text-slate-100 leading-snug">${f.title}</h3>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-quiz-id="${f.id}"
+                  title="Quiz this formula in Flash-Sim"
+                  class="quiz-this-btn px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition cursor-pointer"
+                >⚡ Quiz</button>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-emerald-300 cursor-pointer select-none" title="Mark as Mastered">
+                  <input
+                    type="checkbox"
+                    class="mastery-checkbox w-4 h-4 accent-emerald-500 rounded cursor-pointer"
+                    data-formula="${f.id}"
+                    ${isMastered ? 'checked' : ''}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <!-- Clean Math Display -->
+            <div class="rounded-xl bg-slate-950/90 border border-slate-800/90 px-4 py-3 overflow-x-auto flex items-center justify-center min-h-[60px]">
+              <div class="math-display">${f.mathHtml}</div>
+            </div>
+
+            <!-- Oscilloscope Live Canvas -->
+            <div class="scope-screen p-2">
+              <div class="flex items-center justify-between px-1.5 pb-1.5 text-[11px] font-mono-num">
+                <span id="out1-${f.id}" class="text-sky-300 font-bold">${res.primaryText}</span>
+                <span id="out2-${f.id}" class="text-amber-300 font-medium">${res.secondaryText}</span>
+              </div>
+              <div class="relative w-full h-40">
+                <canvas id="canvas-${f.id}" class="w-full h-full block rounded-md"></canvas>
+              </div>
+            </div>
+
+            <!-- Interactive Sliders -->
+            <div class="grid grid-cols-1 sm:grid-cols-${Math.min(f.sliders.length, 3)} items-end gap-3 bg-slate-950/50 rounded-xl p-3 border border-slate-800/70">
+              ${slidersHtml}
+            </div>
+
+            <!-- Memory Hack & Shortcut Box -->
+            <div class="rounded-xl bg-amber-500/[0.07] border border-amber-500/25 p-3.5 space-y-2 text-xs leading-relaxed">
+              <div class="flex items-center gap-1.5 text-amber-300 font-bold uppercase tracking-wider text-[11px]">
+                <span>💡</span>
+                <span>Memory Hack &amp; Intuition</span>
+              </div>
+              <p class="text-amber-100/95"><strong class="text-amber-300">Mnemonic:</strong> ${f.mnemonic}</p>
+              <p class="text-slate-300"><strong class="text-sky-300">Unit Sanity-Check:</strong> ${f.unitCheck}</p>
+              <p class="text-slate-300"><strong class="text-emerald-300">Limit Intuition:</strong> ${f.intuition}</p>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // Draw all visible canvases cleanly
+      requestAnimationFrame(() => {
+        list.forEach(f => redrawFormulaCard(f));
+      });
+    }
+
+    function formatSliderVal(val, slider) {
+      if (slider.unit === 'logHz') {
+        const hz = Math.pow(10, val);
+        return hz >= 1e6 ? `${(hz / 1e6).toFixed(1)} MHz` : (hz >= 1e3 ? `${(hz / 1e3).toFixed(1)} kHz` : `${hz.toFixed(0)} Hz`);
+      }
+      return `${val}${slider.unit ? ' ' + slider.unit : ''}`;
+    }
+
+    function redrawFormulaCard(f) {
+      const p = state.params[f.id];
+      const res = f.compute(p);
+      const out1 = document.getElementById(`out1-${f.id}`);
+      const out2 = document.getElementById(`out2-${f.id}`);
+      if (out1) out1.textContent = res.primaryText;
+      if (out2) out2.textContent = res.secondaryText;
+
+      const canvas = document.getElementById(`canvas-${f.id}`);
+      if (canvas) {
+        renderCanvasHiDPI(canvas, (ctx, w, h) => f.draw(ctx, w, h, p, res, null));
+      }
+    }
+
+    // =========================================================================
+    // 5. FLASH-SIM ACTIVE RECALL ENGINE
+    // =========================================================================
+    function startQuizRound(forcedFormulaId = null) {
+      const pool = state.activeSubject === 'all'
+        ? FORMULAS
+        : FORMULAS.filter(f => f.subject === state.activeSubject);
+      const effectivePool = pool.length >= 4 ? pool : FORMULAS;
+
+      let chosen;
+      if (forcedFormulaId) {
+        chosen = FORMULAS.find(f => f.id === forcedFormulaId) || effectivePool[0];
+      } else {
+        const candidates = effectivePool.filter(f => !state.quiz.currentFormula || f.id !== state.quiz.currentFormula.id);
+        chosen = candidates[Math.floor(Math.random() * candidates.length)] || effectivePool[0];
+      }
+
+      // If in Target Tuning mode, skip discrete-only formulas (use continuous formulas)
+      if (state.quiz.subMode === 'tune' && (chosen.id === 'demorgan' || chosen.id === 'number-conversion' || chosen.id === 'second-order-step')) {
+        chosen = FORMULAS.find(f => f.id === 'voltage-divider');
+      }
+
+      state.quiz.currentFormula = chosen;
+      state.quiz.answered = false;
+      state.quiz.hintShown = false;
+
+      // Clone initial slider params + pick a randomized target for Mode 2
+      const initParams = {};
+      const targetParams = {};
+      chosen.sliders.forEach(s => {
+        initParams[s.key] = s.value;
+        const steps = Math.max(1, Math.round((s.max - s.min) / s.step));
+        const randStep = Math.floor(steps * (0.2 + Math.random() * 0.65));
+        targetParams[s.key] = Number((s.min + randStep * s.step).toFixed(4));
+      });
+      state.quiz.params = initParams;
+      state.quiz.targetVal = chosen.compute(targetParams).primaryVal;
+
+      // Build 4 distinct choices for Mode 1
+      const distractors = FORMULAS
+        .filter(f => f.id !== chosen.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+      state.quiz.choices = [chosen, ...distractors].sort(() => Math.random() - 0.5);
+
+      renderQuizUI();
+    }
+
+    function renderQuizUI() {
+      const q = state.quiz;
+      const f = q.currentFormula;
+      if (!f) return;
+
+      const subObj = SUBJECTS.find(s => s.id === state.activeSubject) || SUBJECTS[0];
+      document.getElementById('quizSubjectBadge').textContent = `Pool: ${subObj.name}`;
+
+      // Toggle mode buttons styling
+      const matchBtn = document.getElementById('quizModeMatchBtn');
+      const tuneBtn = document.getElementById('quizModeTuneBtn');
+      if (q.subMode === 'match') {
+        matchBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-400/40 cursor-pointer';
+        tuneBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent cursor-pointer';
+        document.getElementById('quizChoicesBox').classList.remove('hidden');
+        document.getElementById('quizTargetBox').classList.add('hidden');
+      } else {
+        tuneBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition bg-amber-500/20 text-amber-300 border border-amber-400/40 cursor-pointer';
+        matchBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent cursor-pointer';
+        document.getElementById('quizChoicesBox').classList.add('hidden');
+        document.getElementById('quizTargetBox').classList.remove('hidden');
+      }
+
+      // Render sliders
+      const slidersBox = document.getElementById('quizSlidersContainer');
+      slidersBox.innerHTML = f.sliders.map(s => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <label for="qsl-${s.key}" class="text-slate-300 font-medium">${s.label}</label>
+            <span id="qval-${s.key}" class="font-mono-num text-sky-300 font-semibold">${formatSliderVal(q.params[s.key], s)}</span>
+          </div>
+          <input
+            id="qsl-${s.key}"
+            type="range"
+            class="scope-slider quiz-slider"
+            data-key="${s.key}"
+            min="${s.min}"
+            max="${s.max}"
+            step="${s.step}"
+            value="${q.params[s.key]}"
+          />
+        </div>
+      `).join('');
+
+      // Render 4 choices
+      const choicesList = document.getElementById('quizChoicesList');
+      choicesList.innerHTML = q.choices.map((c, idx) => `
+        <button
+          type="button"
+          data-choice-id="${c.id}"
+          class="quiz-choice-btn w-full text-left p-3 rounded-xl bg-slate-950/90 border border-slate-800 hover:border-sky-400/60 hover:bg-slate-800/60 transition cursor-pointer flex flex-col gap-1.5"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-200">${idx + 1}. ${c.title}</span>
+          </div>
+          <div class="math-display text-sm scale-95 origin-left pointer-events-none">${c.mathHtml}</div>
+        </button>
+      `).join('');
+
+      // Target box info
+      const res = f.compute(q.params);
+      document.getElementById('quizTargetPrompt').textContent = `Adjust the lab sliders for "${f.title}" until the live readout matches the amber target within ±5%.`;
+      const fmtQ = (val) => Math.abs(val) < 1 && val !== 0 ? val.toFixed(3) : val.toFixed(2);
+      document.getElementById('quizTargetValue').textContent = `${fmtQ(q.targetVal)} ${res.targetUnit}`.trim();
+
+      // Reset hint & feedback
+      document.getElementById('quizHintBox').classList.add('hidden');
+      document.getElementById('quizHintBox').textContent = '';
+      document.getElementById('quizFeedbackBox').classList.add('hidden');
+      document.getElementById('quizScopeTag').textContent = q.subMode === 'match' ? 'CH1 · MYSTERY SYSTEM (DRAG SLIDERS)' : `CH1 · ${f.title.toUpperCase()}`;
+
+      redrawQuizCanvas();
+    }
+
+    function redrawQuizCanvas() {
+      const q = state.quiz;
+      const f = q.currentFormula;
+      if (!f) return;
+      const res = f.compute(q.params);
+      document.getElementById('quizOutputReadout').textContent = `${res.primaryText} · ${res.secondaryText}`;
+      const fmtQ = (val) => Math.abs(val) < 1 && val !== 0 ? val.toFixed(3) : val.toFixed(2);
+      document.getElementById('quizCurrentValue').textContent = `${fmtQ(res.primaryVal)} ${res.targetUnit}`.trim();
+
+      const canvas = document.getElementById('quizCanvas');
+      const targetLineVal = q.subMode === 'tune' ? q.targetVal : null;
+      requestAnimationFrame(() => {
+        renderCanvasHiDPI(canvas, (ctx, w, h) => f.draw(ctx, w, h, q.params, res, targetLineVal));
+      });
+    }
+
+    function showQuizFeedback(isCorrect, customMsg) {
+      const q = state.quiz;
+      const f = q.currentFormula;
+      q.answered = true;
+
+      if (isCorrect) {
+        state.streak += 1;
+        if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+      } else {
+        state.streak = 0;
+      }
+      saveProgress();
+      updateTelemetry();
+
+      const box = document.getElementById('quizFeedbackBox');
+      const title = document.getElementById('quizFeedbackTitle');
+      box.classList.remove('hidden', 'bg-emerald-500/10', 'border-emerald-500/40', 'bg-rose-500/10', 'border-rose-500/40');
+      if (isCorrect) {
+        box.classList.add('bg-emerald-500/10', 'border-emerald-500/40');
+        title.className = 'font-bold text-sm text-emerald-300';
+        title.textContent = customMsg || `✓ Spot on! Streak: ${state.streak}`;
+      } else {
+        box.classList.add('bg-rose-500/10', 'border-rose-500/40');
+        title.className = 'font-bold text-sm text-rose-300';
+        title.textContent = customMsg || `✕ Not quite — that was ${f.title}`;
+      }
+
+      document.getElementById('quizFeedbackMath').innerHTML = `<div class="math-display">${f.mathHtml}</div>`;
+      document.getElementById('quizFeedbackExplain').innerHTML = `<strong class="text-amber-300">Memory Hack:</strong> ${f.mnemonic}`;
+      document.getElementById('quizMasteredCheckbox').checked = !!state.mastered[f.id];
+    }
+
+    function setMode(newMode, forcedFormulaId = null) {
+      state.mode = newMode;
+      const labSec = document.getElementById('labModeSection');
+      const quizSec = document.getElementById('flashSimSection');
+      const toggleBtn = document.getElementById('flashSimToggleBtn');
+      const toggleLabel = document.getElementById('flashSimToggleLabel');
+
+      if (newMode === 'quiz') {
+        labSec.classList.add('hidden');
+        quizSec.classList.remove('hidden');
+        toggleLabel.textContent = 'Back to Lab Bench';
+        toggleBtn.classList.remove('bg-amber-500/15', 'border-amber-400/50', 'text-amber-300');
+        toggleBtn.classList.add('bg-sky-500/20', 'border-sky-400/60', 'text-sky-200');
+        startQuizRound(forcedFormulaId);
+      } else {
+        quizSec.classList.add('hidden');
+        labSec.classList.remove('hidden');
+        toggleLabel.textContent = 'Test My Memory';
+        toggleBtn.classList.remove('bg-sky-500/20', 'border-sky-400/60', 'text-sky-200');
+        toggleBtn.classList.add('bg-amber-500/15', 'border-amber-400/50', 'text-amber-300');
+        renderFormulaGrid();
+      }
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS (DELEGATED & RESPONSIVE)
+    // =========================================================================
+    function bindEvents() {
+      // Subject sidebar navigation
+      document.getElementById('subjectNav').addEventListener('click', (e) => {
+        const btn = e.target.closest('.subject-btn');
+        if (!btn) return;
+        state.activeSubject = btn.dataset.subject;
+        renderSubjectNav();
+        if (state.mode === 'lab') {
+          renderFormulaGrid();
+        } else {
+          startQuizRound();
+        }
+      });
+
+      // Live search
+      const searchInput = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      searchInput.addEventListener('input', () => {
+        state.searchQuery = searchInput.value;
+        clearBtn.classList.toggle('hidden', !state.searchQuery);
+        if (state.mode === 'quiz') setMode('lab');
+        else renderFormulaGrid();
+      });
+      clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        state.searchQuery = '';
+        clearBtn.classList.add('hidden');
+        renderFormulaGrid();
+      });
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        searchInput.value = '';
+        state.searchQuery = '';
+        state.activeSubject = 'all';
+        state.masteryFilter = 'all';
+        clearBtn.classList.add('hidden');
+        syncFilterPills();
+        renderSubjectNav();
+        renderFormulaGrid();
+      });
+
+      // Mastery filter pills (desktop + mobile)
+      function syncFilterPills() {
+        document.querySelectorAll('.filter-pill').forEach(btn => {
+          const active = btn.dataset.filter === state.masteryFilter;
+          btn.className = `filter-pill px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ${
+            active
+              ? 'bg-sky-500/20 text-sky-300 border-sky-400/40'
+              : 'bg-slate-800/70 text-slate-400 border-slate-700 hover:text-slate-200'
+          }`;
+        });
+      }
+      document.addEventListener('click', (e) => {
+        const pill = e.target.closest('.filter-pill');
+        if (!pill) return;
+        state.masteryFilter = pill.dataset.filter;
+        syncFilterPills();
+        if (state.mode === 'lab') renderFormulaGrid();
+      });
+
+      // Formula grid delegated events (sliders, mastery checkbox, quiz-this button)
+      const grid = document.getElementById('formulaGrid');
+      grid.addEventListener('input', (e) => {
+        const sl = e.target.closest('.card-slider');
+        if (!sl) return;
+        const fid = sl.dataset.formula;
+        const key = sl.dataset.key;
+        const val = parseFloat(sl.value);
+        state.params[fid][key] = val;
+        const f = FORMULAS.find(x => x.id === fid);
+        const sObj = f.sliders.find(s => s.key === key);
+        const valEl = document.getElementById(`val-${fid}-${key}`);
+        if (valEl) valEl.textContent = formatSliderVal(val, sObj);
+        redrawFormulaCard(f);
+      });
+
+      grid.addEventListener('change', (e) => {
+        const cb = e.target.closest('.mastery-checkbox');
+        if (!cb) return;
+        const fid = cb.dataset.formula;
+        state.mastered[fid] = cb.checked;
+        saveProgress();
+        updateTelemetry();
+        renderSubjectNav();
+        renderFormulaGrid();
+        showToast(cb.checked ? 'Marked as Mastered ✓' : 'Removed from Mastered');
+      });
+
+      grid.addEventListener('click', (e) => {
+        const qBtn = e.target.closest('.quiz-this-btn');
+        if (!qBtn) return;
+        setMode('quiz', qBtn.dataset.quizId);
+      });
+
+      // Flash-Sim toggle button
+      document.getElementById('flashSimToggleBtn').addEventListener('click', () => {
+        setMode(state.mode === 'lab' ? 'quiz' : 'lab');
+      });
+
+      // Quiz sub-mode buttons
+      document.getElementById('quizModeMatchBtn').addEventListener('click', () => {
+        state.quiz.subMode = 'match';
+        startQuizRound();
+      });
+      document.getElementById('quizModeTuneBtn').addEventListener('click', () => {
+        state.quiz.subMode = 'tune';
+        startQuizRound();
+      });
+
+      // Quiz sliders
+      document.getElementById('quizSlidersContainer').addEventListener('input', (e) => {
+        const sl = e.target.closest('.quiz-slider');
+        if (!sl) return;
+        const key = sl.dataset.key;
+        const val = parseFloat(sl.value);
+        state.quiz.params[key] = val;
+        const sObj = state.quiz.currentFormula.sliders.find(s => s.key === key);
+        const vEl = document.getElementById(`qval-${key}`);
+        if (vEl) vEl.textContent = formatSliderVal(val, sObj);
+        redrawQuizCanvas();
+      });
+
+      // Quiz 4-choice selection
+      document.getElementById('quizChoicesList').addEventListener('click', (e) => {
+        const btn = e.target.closest('.quiz-choice-btn');
+        if (!btn || state.quiz.answered) return;
+        const picked = btn.dataset.choiceId;
+        const correct = picked === state.quiz.currentFormula.id;
+        btn.classList.remove('border-slate-800');
+        btn.classList.add(correct ? 'border-emerald-400' : 'border-rose-400', correct ? 'bg-emerald-500/15' : 'bg-rose-500/15');
+        showQuizFeedback(correct);
+      });
+
+      // Quiz Target Lock verification
+      document.getElementById('quizCheckTargetBtn').addEventListener('click', () => {
+        if (state.quiz.answered) return;
+        const f = state.quiz.currentFormula;
+        const cur = f.compute(state.quiz.params).primaryVal;
+        const tgt = state.quiz.targetVal;
+        const tol = Math.max(0.005, Math.abs(tgt) * 0.055);
+        const ok = Math.abs(cur - tgt) <= tol;
+        const fmt = (val) => Math.abs(val) < 1 && val !== 0 ? val.toFixed(3) : val.toFixed(2);
+        const dir = cur < tgt ? 'too low' : 'too high';
+        showQuizFeedback(
+          ok,
+          ok
+            ? `✓ Locked on target! (${fmt(cur)} vs ${fmt(tgt)}) · Streak: ${state.streak + 1}`
+            : `✕ ${dir.toUpperCase()} (${fmt(cur)} vs target ${fmt(tgt)}). Adjust the sliders and lock in again, or skip to the next challenge.`
+        );
+        if (!ok) state.quiz.answered = false; // allow immediate re-tuning!
+      });
+
+      // Quiz Hint
+      document.getElementById('quizHintBtn').addEventListener('click', () => {
+        const f = state.quiz.currentFormula;
+        const hb = document.getElementById('quizHintBox');
+        hb.innerHTML = `<strong class="text-amber-300">Hint:</strong> ${f.mnemonic}`;
+        hb.classList.remove('hidden');
+      });
+
+      // Quiz Mastered checkbox
+      document.getElementById('quizMasteredCheckbox').addEventListener('change', (e) => {
+        const f = state.quiz.currentFormula;
+        if (!f) return;
+        state.mastered[f.id] = e.target.checked;
+        saveProgress();
+        updateTelemetry();
+        renderSubjectNav();
+        showToast(e.target.checked ? 'Marked as Mastered ✓' : 'Removed from Mastered');
+      });
+
+      // Quiz Next button
+      document.getElementById('quizNextBtn').addEventListener('click', () => {
+        startQuizRound();
+      });
+
+      // Reset modal
+      const modal = document.getElementById('resetModal');
+      document.getElementById('openResetModalBtn').addEventListener('click', () => modal.classList.remove('hidden'));
+      document.getElementById('cancelResetBtn').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        state.mastered = {};
+        state.streak = 0;
+        state.bestStreak = 0;
+        saveProgress();
+        updateTelemetry();
+        renderSubjectNav();
+        if (state.mode === 'lab') renderFormulaGrid();
+        modal.classList.add('hidden');
+        showToast('Lab progress reset.');
+      });
+
+      // Redraw all canvases cleanly on resize
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          if (state.mode === 'lab') {
+            getFilteredFormulas().forEach(f => redrawFormulaCard(f));
+          } else {
+            redrawQuizCanvas();
+          }
+        }, 120);
+      });
+    }
+
+    // =========================================================================
+    // 7. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadProgress();
+      updateTelemetry();
+      renderSubjectNav();
+      renderFormulaGrid();
+      bindEvents();
+    });
+  </script>
+
+<a href="index.html" style="position:fixed;bottom:16px;right:16px;background:#0d6efd;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,0.2);z-index:9999;">&larr; Home</a>
+</body>
+</html>
